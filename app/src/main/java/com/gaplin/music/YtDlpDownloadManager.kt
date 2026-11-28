@@ -13,6 +13,8 @@ import dev.ffmpegkit_maintained.ytdlp.LogCallback
 import dev.ffmpegkit_maintained.ytdlp.YtDlp
 import dev.ffmpegkit_maintained.ytdlp.YtDlpRequest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -29,6 +31,10 @@ data class DownloadedMedia(
 
 class YtDlpDownloadManager(context: Context) {
     private val appContext = context.applicationContext
+    private val initializationMutex = Mutex()
+
+    @Volatile
+    private var initialized = false
 
     private val tempDirectory: File by lazy {
         File(
@@ -56,7 +62,10 @@ class YtDlpDownloadManager(context: Context) {
         "yt-dlp $ytDlpVersion • QuickJS-NG $quickJsShortVersion • FFmpeg $ffmpegVersion"
     }.getOrDefault("motor pronto")
 
-    suspend fun initialize() = withContext(Dispatchers.IO) {
+    suspend fun initialize() = initializationMutex.withLock {
+        if (initialized) return@withLock
+
+        withContext(Dispatchers.IO) {
         YtDlp.init(appContext)
         val executable = installQuickJsRuntime()
         val probeOutputFile = File(appContext.cacheDir, "gaplin-qjs-version-${System.nanoTime()}.log")
@@ -128,6 +137,21 @@ class YtDlpDownloadManager(context: Context) {
             .substringBefore(" built")
             .trim().take(18)
         YtDlp.configureFfmpegRuntime(ffmpeg.absolutePath)
+        cleanupStaleTempDownloads()
+        initialized = true
+        }
+    }
+
+    /**
+     * Removes only old per-download working directories. A fresh directory is created
+     * for every transfer, so stale partial files can never be mistaken for a completed
+     * download after the application or operating system terminates unexpectedly.
+     */
+    private fun cleanupStaleTempDownloads() {
+        val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+        tempDirectory.listFiles().orEmpty()
+            .filter { it.isDirectory && it.lastModified() in 1L until cutoff }
+            .forEach { directory -> runCatching { directory.deleteRecursively() } }
     }
 
     private fun installFfmpegRuntime(): File {
@@ -517,14 +541,22 @@ class YtDlpDownloadManager(context: Context) {
                 ?: throw IllegalStateException("Não foi possível criar o arquivo na biblioteca de mídia.")
 
             try {
-                resolver.openOutputStream(uri, "w")?.use { output ->
+                val expectedBytes = source.length()
+                val copiedBytes = resolver.openOutputStream(uri, "w")?.use { output ->
                     source.inputStream().use { input -> input.copyTo(output) }
                 } ?: throw IllegalStateException("Não foi possível gravar o arquivo baixado.")
+                if (expectedBytes > 0L && copiedBytes != expectedBytes) {
+                    throw IllegalStateException(
+                        "A gravação ficou incompleta: esperado $expectedBytes bytes, gravado $copiedBytes bytes."
+                    )
+                }
 
                 val published = ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
-                resolver.update(uri, published, null, null)
+                if (resolver.update(uri, published, null, null) <= 0) {
+                    throw IllegalStateException("O Android não conseguiu publicar o arquivo na pasta de downloads.")
+                }
 
                 return DownloadedMedia(
                     uri = uri,
@@ -539,8 +571,22 @@ class YtDlpDownloadManager(context: Context) {
             }
         }
 
-        val destination = File(privateDownloadsDirectory, source.name)
-        source.copyTo(destination, overwrite = true)
+        val safeName = File(source.name).name
+        val dot = safeName.lastIndexOf('.').takeIf { it > 0 } ?: safeName.length
+        val baseName = safeName.substring(0, dot)
+        val extensionPart = safeName.substring(dot)
+        var destination = File(privateDownloadsDirectory, safeName)
+        var suffix = 2
+        while (destination.exists()) {
+            destination = File(privateDownloadsDirectory, "$baseName ($suffix)$extensionPart")
+            suffix++
+        }
+        val expectedBytes = source.length()
+        val copied = source.copyTo(destination, overwrite = false)
+        if (expectedBytes > 0L && copied.length() != expectedBytes) {
+            destination.delete()
+            throw IllegalStateException("A cópia do download ficou incompleta.")
+        }
         return DownloadedMedia(
             uri = Uri.fromFile(destination),
             title = destination.name.substringBeforeLast('.', destination.name),
