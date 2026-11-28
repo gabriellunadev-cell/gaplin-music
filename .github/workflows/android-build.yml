@@ -8,6 +8,7 @@ on:
       - feature/file-manager-smart-duplicates
       - fix/premium-player-3d-ui-20261029
       - release/1.4.11-refinement
+      - release/1.4.12-comprehensive
   pull_request:
     branches:
       - main
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   build:
     name: Build and verify Gaplin Music APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
       - name: Checkout repository
@@ -124,14 +125,15 @@ jobs:
           gradle --version
           test -d "$ANDROID_HOME/platforms/android-36"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
-          grep -q "yt-dlp==2026.10.26" yt-dlp-runtime/build.gradle
+          grep -q "yt-dlp==2026.11.23" yt-dlp-runtime/build.gradle
           grep -q "mutagen==1.47.0" yt-dlp-runtime/build.gradle
-          grep -q 'versionCode = 28' app/build.gradle.kts
-          grep -q 'versionName = "1.4.11"' app/build.gradle.kts
+          grep -q 'targetSdk = 36' app/build.gradle.kts
+          grep -q 'versionCode = 29' app/build.gradle.kts
+          grep -q 'versionName = "1.4.12"' app/build.gradle.kts
 
       - name: Install and verify yt-dlp EJS Python package
         run: |
-          python -m pip install --disable-pip-version-check "yt-dlp==2026.10.26" "yt-dlp-ejs==0.8.0" "mutagen==1.47.0"
+          python -m pip install --disable-pip-version-check "yt-dlp==2026.11.23" "yt-dlp-ejs==0.8.0" "mutagen==1.47.0"
           python -c "from importlib.metadata import version; assert version('yt-dlp-ejs') == '0.8.0'; assert version('mutagen') == '1.47.0'; print('yt-dlp-ejs', version('yt-dlp-ejs'), 'mutagen', version('mutagen'))"
 
       - name: Test downloader option adapter
@@ -158,7 +160,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: gaplin-music-1.4.11-debug-apk
+          name: gaplin-music-1.4.12-debug-apk
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-debug.apk.sha256
@@ -168,9 +170,10 @@ jobs:
       - name: Verify QuickJS and yt-dlp-ejs inside Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data
           disable-animations: true
           script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
