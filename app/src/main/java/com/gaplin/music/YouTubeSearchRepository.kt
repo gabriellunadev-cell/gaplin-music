@@ -10,6 +10,17 @@ import java.net.URLEncoder
 
 enum class RemoteMediaKind { VIDEO, PLAYLIST, CHANNEL }
 
+internal interface MediaSearchProvider {
+    val id: String
+    suspend fun search(query: String): List<RemoteMediaResult>
+}
+
+private class YouTubeHtmlSearchProvider : MediaSearchProvider {
+    override val id: String = "youtube"
+    override suspend fun search(query: String): List<RemoteMediaResult> =
+        YouTubeSearchRepository.searchYouTubeHtml(query)
+}
+
 data class RemoteMediaResult(
     val id: String,
     val title: String,
@@ -22,7 +33,19 @@ data class RemoteMediaResult(
 )
 
 object YouTubeSearchRepository {
-    suspend fun search(query: String): List<RemoteMediaResult> = withContext(Dispatchers.IO) {
+    private val providers: Map<String, MediaSearchProvider> =
+        listOf(YouTubeHtmlSearchProvider()).associateBy { it.id }
+
+    suspend fun search(query: String): List<RemoteMediaResult> =
+        search(query, providerId = "youtube")
+
+    suspend fun search(query: String, providerId: String): List<RemoteMediaResult> {
+        val provider = providers[providerId.lowercase()]
+            ?: throw IllegalArgumentException("Provedor de pesquisa não reconhecido: $providerId")
+        return provider.search(query)
+    }
+
+    internal suspend fun searchYouTubeHtml(query: String): List<RemoteMediaResult> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Digite o nome de uma música, artista ou vídeo." }
 
