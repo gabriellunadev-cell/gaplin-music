@@ -300,6 +300,12 @@ fun DownloadsScreen(
                             selectedLabelColor = Color.White,
                             labelColor = DownloadMuted,
                             selectedLeadingIconColor = DownloadAccent
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedSection == section,
+                            borderColor = GaplinPalette.Outline,
+                            selectedBorderColor = DownloadAccent.copy(alpha = .75f)
                         )
                     )
                 }
@@ -756,8 +762,9 @@ private fun DownloadDetail(
         AsyncImage(
             model = item.thumbnailUrl,
             contentDescription = "Prévia de " + item.title,
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(20.dp))
-                .background(DownloadCard),
+            modifier = Modifier.fillMaxWidth().height(190.dp).clip(GaplinCorners.Card)
+                .background(DownloadCard)
+                .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card),
             contentScale = ContentScale.Crop
         )
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -782,7 +789,7 @@ private fun DownloadDetail(
                 onClick = onDownloadVideo,
                 enabled = engineReady,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = GaplinCorners.Control,
                 colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep, contentColor = Color.White)
             ) {
                 Icon(Icons.Default.Download, null)
@@ -834,9 +841,19 @@ private fun DownloadTaskCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (task.status == "Concluído") Icons.Default.CheckCircle else Icons.Default.CloudDownload,
+                when (task.status) {
+                    "Concluído" -> Icons.Default.CheckCircle
+                    "Falhou" -> Icons.Default.Info
+                    "Cancelado" -> Icons.Default.History
+                    else -> Icons.Default.CloudDownload
+                },
                 null,
-                tint = if (task.status == "Concluído") DownloadGreen else DownloadAccent
+                tint = when (task.status) {
+                    "Concluído" -> DownloadGreen
+                    "Falhou" -> DownloadPink
+                    "Cancelado" -> DownloadMuted
+                    else -> DownloadAccent
+                }
             )
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(task.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -850,7 +867,18 @@ private fun DownloadTaskCard(
                     fontSize = 10.sp
                 )
             }
-            Text(task.status, color = if (task.status == "Falhou") DownloadPink else DownloadMuted, fontSize = 10.sp)
+            Text(
+                task.status,
+                color = when (task.status) {
+                    "Falhou" -> DownloadPink
+                    "Concluído" -> DownloadGreen
+                    "Cancelado" -> DownloadMuted
+                    "Cancelando" -> GaplinPalette.Warning
+                    else -> DownloadAccent
+                },
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
         if (task.status == "Baixando" || task.status == "Preparando" || task.status == "Verificando") {
             LinearProgressIndicator(
