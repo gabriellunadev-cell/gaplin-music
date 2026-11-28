@@ -80,7 +80,7 @@ class GaplinDownloadWorker(
         val videoHeight = inputData.getInt(KEY_VIDEO_HEIGHT, 1080)
         val audioFormat = inputData.getString(KEY_AUDIO_FORMAT).orEmpty().ifBlank { "mp3" }
 
-        try {
+        return try {
             setForeground(createForegroundInfo("Preparando download", 0))
             setProgress(workDataOf(KEY_STAGE to "Verificando", KEY_PROGRESS to 0f, KEY_ETA to 0L))
             manager.initialize()
@@ -110,7 +110,7 @@ class GaplinDownloadWorker(
         } catch (cancelled: CancellationException) {
             manager.cancelCurrentDownload()
             if (isStopped) throw cancelled
-            return cancelledResult()
+            cancelledResult()
         } catch (error: Exception) {
             if (isStopped) {
                 manager.cancelCurrentDownload()
@@ -177,10 +177,6 @@ class GaplinDownloadWorker(
     override suspend fun getForegroundInfo(): ForegroundInfo =
         createForegroundInfo("Download em andamento", 0)
 
-    override fun onStopped() {
-        runCatching { manager.cancelCurrentDownload() }
-        super.onStopped()
-    }
 
     private fun createForegroundInfo(message: String, progress: Int): ForegroundInfo {
         ensureNotificationChannel()
