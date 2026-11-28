@@ -2,7 +2,15 @@ package com.gaplin.music
 
 internal object DownloadFailurePolicy {
     fun userMessage(raw: String, hasOwnSession: Boolean, isYouTube: Boolean): String {
-        val value = raw.lowercase()
+        val normalized = raw.trim()
+            .replace("ERROR: ERROR:", "ERROR:")
+            .replace("DownloadError:", "")
+            .replace("  ", " ")
+        val value = normalized.lowercase()
+
+        if ("bitstream filter not found" in value) {
+            return "O FFmpeg deste APK está sem um filtro necessário para converter ou finalizar a mídia. Instale uma versão atualizada do Gaplin Music e tente novamente."
+        }
 
         if ("unsupported downloader option" in value) {
             return "O motor de download recebeu uma opção incompatível. A configuração foi registrada para correção; atualize o Gaplin Music para a versão mais recente."
@@ -51,6 +59,6 @@ internal object DownloadFailurePolicy {
             }
         }
 
-        return raw.trim().take(500).ifBlank { "Falha desconhecida no downloader." }
+        return normalized.take(500).ifBlank { "Falha desconhecida no downloader." }
     }
 }
