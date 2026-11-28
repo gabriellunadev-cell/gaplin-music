@@ -14,6 +14,14 @@ internal object FfmpegRuntimePolicy {
         }
     }
 
+    fun supportsBitstreamFilter(output: String, filterName: String): Boolean {
+        val expected = filterName.trim()
+        if (expected.isEmpty()) return false
+        return output.lineSequence().any { line ->
+            line.trim().substringBefore(' ').equals(expected, ignoreCase = true)
+        }
+    }
+
     fun supportsMuxer(output: String, muxerName: String): Boolean {
         val expected = muxerName.trim()
         if (expected.isEmpty()) return false
