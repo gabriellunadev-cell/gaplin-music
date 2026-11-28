@@ -133,6 +133,22 @@ class YtDlpDownloadManager(context: Context) {
         if (!ffprobeVersion.contains("ffprobe version", ignoreCase = true)) {
             throw IllegalStateException("O FFprobe nativo não passou na verificação de inicialização.")
         }
+        val bitstreamFilters = runNativeTool(ffmpeg, "-hide_banner", "-bsfs")
+        val requiredBitstreamFilters = listOf(
+            "aac_adtstoasc", "extract_extradata", "h264_mp4toannexb",
+            "hevc_mp4toannexb", "mpeg4_unpack_bframes", "null",
+            "setts", "vp9_superframe", "vp9_superframe_split"
+        )
+        val missingBitstreamFilters = requiredBitstreamFilters.filterNot {
+            FfmpegRuntimePolicy.supportsBitstreamFilter(bitstreamFilters, it)
+        }
+        if (missingBitstreamFilters.isNotEmpty()) {
+            throw IllegalStateException(
+                "O FFmpeg está incompleto: faltam filtros de fluxo " +
+                    missingBitstreamFilters.joinToString(", ") +
+                    ". Reinstale uma versão atualizada do Gaplin Music."
+            )
+        }
         val muxers = runNativeTool(ffmpeg, "-hide_banner", "-muxers")
         if (!FfmpegRuntimePolicy.supportsMuxer(muxers, "mp4")) {
             throw IllegalStateException("O FFmpeg incluído não oferece o contêiner MP4.")
