@@ -56,6 +56,23 @@ class FfmpegRuntimePolicyTest {
     }
 
     @Test
+    fun detectsRequiredBitstreamFiltersInNativeFeatureList() {
+        val output = """
+            Bitstream filters:
+            aac_adtstoasc
+            extract_extradata
+            h264_mp4toannexb
+            hevc_mp4toannexb
+            vp9_superframe
+        """.trimIndent()
+
+        assertTrue(FfmpegRuntimePolicy.supportsBitstreamFilter(output, "aac_adtstoasc"))
+        assertTrue(FfmpegRuntimePolicy.supportsBitstreamFilter(output, "h264_mp4toannexb"))
+        assertFalse(FfmpegRuntimePolicy.supportsBitstreamFilter(output, "vp9_metadata"))
+        assertFalse(FfmpegRuntimePolicy.supportsBitstreamFilter(output, " "))
+    }
+
+    @Test
     fun ignoresHeadersAndEmptyNames() {
         val output = "Muxer\n --\n"
         assertFalse(FfmpegRuntimePolicy.supportsMuxer(output, "mp4"))
