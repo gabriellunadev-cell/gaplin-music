@@ -55,19 +55,6 @@ private val DownloadMuted = Color(0xFF9BA9C7)
 private val DownloadGreen = Color(0xFF62D5A7)
 private val DownloadPink = Color(0xFFFF72B5)
 
-private data class DownloadUiTask(
-    val id: String,
-    val title: String,
-    val source: RemoteMediaResult,
-    val audioOnly: Boolean,
-    val videoHeight: Int,
-    val audioFormat: String,
-    val progress: Float = 0f,
-    val etaSeconds: Long = 0L,
-    val status: String = "Na fila",
-    val error: String? = null
-)
-
 private data class PendingDownloadChoice(
     val item: RemoteMediaResult,
     val audioOnly: Boolean
@@ -101,7 +88,8 @@ fun DownloadsScreen(
     val completionVersion by DownloadExecutionRuntime.completionVersion.collectAsState()
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
-    val tasks = remember { mutableStateListOf<DownloadUiTask>() }
+    // Shared process state keeps queue/progress cards visible when this tab is recreated.
+    val tasks = DownloadExecutionRuntime.tasks
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
