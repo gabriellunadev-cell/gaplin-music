@@ -56,14 +56,14 @@ class GaplinDownloadWorker(
         }
         val url = inputData.getString(KEY_URL).orEmpty()
         if (!url.startsWith("https://")) {
-            return Result.failure(workDataOf(KEY_ERROR to "O link do download é inválido ou inseguro."))
+            return failureResult("O link do download é inválido ou inseguro.")
         }
 
         val kind = runCatching {
             RemoteMediaKind.valueOf(inputData.getString(KEY_KIND) ?: RemoteMediaKind.VIDEO.name)
         }.getOrDefault(RemoteMediaKind.VIDEO)
         if (kind == RemoteMediaKind.CHANNEL) {
-            return Result.failure(workDataOf(KEY_ERROR to "Escolha um vídeo ou playlist, não um canal inteiro."))
+            return failureResult("Escolha um vídeo ou playlist, não um canal inteiro.")
         }
 
         val item = RemoteMediaResult(
@@ -104,7 +104,7 @@ class GaplinDownloadWorker(
             } else {
                 files.size.toString() + " arquivos adicionados à pasta Downloads/Gaplin Music."
             }
-            Result.success(workDataOf("message" to summary, KEY_CANCELLED to false))
+            Result.success(workDataOf("message" to summary, KEY_CANCELLED to false, "failed" to false))
         } catch (cancelled: CancellationException) {
             manager.cancelCurrentDownload()
             if (isStopped) throw cancelled
@@ -118,10 +118,19 @@ class GaplinDownloadWorker(
             if (runAttemptCount < 2 && isTransientFailure(message)) {
                 Result.retry()
             } else {
-                Result.failure(workDataOf(KEY_ERROR to message.take(1800)))
+                failureResult(message)
             }
         }
     }
+
+    private fun failureResult(message: String): Result =
+        Result.success(
+            workDataOf(
+                "failed" to true,
+                KEY_ERROR to message.take(1800),
+                KEY_CANCELLED to false
+            )
+        )
 
     private fun cancelledResult(): Result {
         DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
