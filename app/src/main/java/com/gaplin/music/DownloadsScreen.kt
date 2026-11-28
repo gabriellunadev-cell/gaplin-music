@@ -471,6 +471,18 @@ fun DownloadsScreen(
                         icon = Icons.Default.CloudDownload
                     )
                 } else {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("HISTÓRICO DA FILA", color = DownloadMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = { DownloadExecutionRuntime.clearFinishedHistory(context) }
+                        ) {
+                            Text("Limpar histórico", color = DownloadAccent, fontSize = 11.sp)
+                        }
+                    }
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -798,7 +810,8 @@ private fun DownloadTaskCard(
         }
         if (task.error != null) {
             Text(task.error, color = DownloadPink, fontSize = 10.sp)
-            if (task.status == "Falhou") {
+        }
+        if (task.status == "Falhou" || task.status == "Cancelado") {
                 OutlinedButton(
                     onClick = onRetry,
                     modifier = Modifier.align(Alignment.End),
@@ -810,7 +823,6 @@ private fun DownloadTaskCard(
                     Text("Tentar novamente", fontSize = 11.sp)
                 }
             }
-        }
     }
 }
 
