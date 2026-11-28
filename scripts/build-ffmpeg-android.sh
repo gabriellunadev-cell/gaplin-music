@@ -90,6 +90,7 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --disable-shared \
   --enable-gpl \
   --enable-libmp3lame \
+  --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,mpeg4_unpack_bframes,null,setts,vp9_superframe,vp9_superframe_split \
   --enable-ffmpeg \
   --enable-ffprobe \
   --disable-ffplay \
@@ -129,6 +130,15 @@ grep -Rqs '^CONFIG_WEBP_DECODER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_MJPEG_ENCODER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_PNG_ENCODER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_ZLIB=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_AAC_ADTSTOASC_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_EXTRACT_EXTRADATA_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_H264_MP4TOANNEXB_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_HEVC_MP4TOANNEXB_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_MPEG4_UNPACK_BFRAMES_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_NULL_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_SETTS_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_VP9_SUPERFRAME_BSF=yes' ffbuild/config.mak
+grep -Rqs '^CONFIG_VP9_SUPERFRAME_SPLIT_BSF=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_SCALE_FILTER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_ARESAMPLE_FILTER=yes' ffbuild/config.mak
 
