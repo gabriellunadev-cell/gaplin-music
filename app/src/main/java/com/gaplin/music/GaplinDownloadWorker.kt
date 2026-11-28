@@ -31,6 +31,7 @@ class GaplinDownloadWorker(
         const val KEY_PROGRESS = "progress"
         const val KEY_ETA = "eta_seconds"
         const val KEY_ERROR = "error"
+        const val KEY_CANCELLED = "cancelled"
 
         private const val CHANNEL_ID = "gaplin_downloads"
         private const val NOTIFICATION_ID = 7412
@@ -50,6 +51,9 @@ class GaplinDownloadWorker(
     private val lastProgressWrite = AtomicLong(0L)
 
     override suspend fun doWork(): Result {
+        if (DownloadExecutionRuntime.isCancellationRequested(applicationContext, id.toString())) {
+            return cancelledResult()
+        }
         val url = inputData.getString(KEY_URL).orEmpty()
         if (!url.startsWith("https://")) {
             return Result.failure(workDataOf(KEY_ERROR to "O link do download é inválido ou inseguro."))
