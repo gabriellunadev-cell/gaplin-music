@@ -475,7 +475,12 @@ fun DownloadsScreen(
                         Text("HISTÓRICO DA FILA", color = DownloadMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         TextButton(
-                            onClick = { DownloadExecutionRuntime.clearFinishedHistory(context) }
+                            onClick = {
+                                DownloadExecutionRuntime.clearFinishedHistory(
+                                    context,
+                                    tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado") }.map { it.id }
+                                )
+                            }
                         ) {
                             Text("Limpar histórico", color = DownloadAccent, fontSize = 11.sp)
                         }
