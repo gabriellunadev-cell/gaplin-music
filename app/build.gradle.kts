@@ -10,9 +10,9 @@ android {
         applicationId = "com.gaplin.music"
         minSdk = 24
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
-        targetSdk = 35
-        versionCode = 28
-        versionName = "1.4.11"
+        targetSdk = 36
+        versionCode = 29
+        versionName = "1.4.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -46,6 +46,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation(project(":yt-dlp-runtime"))
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
