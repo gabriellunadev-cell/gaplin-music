@@ -403,6 +403,7 @@ class YtDlpDownloadManager(context: Context) {
     }
 
     suspend fun download(
+        executionId: String,
         item: RemoteMediaResult,
         audioOnly: Boolean,
         videoHeight: Int,
