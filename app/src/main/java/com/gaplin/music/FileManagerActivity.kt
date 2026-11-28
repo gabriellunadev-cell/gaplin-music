@@ -147,16 +147,25 @@ class FileManagerActivity : ComponentActivity() {
             var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
             var showDeleteConfirmation by remember { mutableStateOf(false) }
 
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFFB67CFF),
-                secondary = Color(0xFF4AA8FF),
-                background = Color(0xFF050D22),
-                surface = Color(0xFF0D1B3A)
-            )) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = GaplinPalette.Primary,
+                    onPrimary = Color.White,
+                    secondary = GaplinPalette.Secondary,
+                    background = GaplinPalette.Background,
+                    onBackground = GaplinPalette.TextPrimary,
+                    surface = GaplinPalette.Surface,
+                    onSurface = GaplinPalette.TextPrimary,
+                    surfaceVariant = GaplinPalette.SurfaceRaised,
+                    onSurfaceVariant = GaplinPalette.TextSecondary,
+                    outline = GaplinPalette.Outline,
+                    error = GaplinPalette.Danger
+                )
+            ) {
                 androidx.compose.foundation.layout.Column(
                     androidx.compose.ui.Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF050D22))
+                        .background(GaplinPalette.Background)
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     FileManagerScreen(
