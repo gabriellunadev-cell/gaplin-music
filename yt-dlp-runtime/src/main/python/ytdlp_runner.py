@@ -205,6 +205,8 @@ def _progress_hook(progress_callback):
     if progress_callback is None:
         return []
     def hook(data):
+        if progress_callback is not None and progress_callback.isCancelled():
+            raise yt_dlp.utils.DownloadError('Download cancelled by user')
         if data.get('status') == 'downloading':
             try:
                 raw_pct = data.get('_percent_str', '0.0%')
