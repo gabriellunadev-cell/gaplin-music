@@ -33,8 +33,20 @@ data class RemoteMediaResult(
 )
 
 object YouTubeSearchRepository {
-    private val providers: Map<String, MediaSearchProvider> =
-        listOf(YouTubeHtmlSearchProvider()).associateBy { it.id }
+    private val providers = java.util.concurrent.ConcurrentHashMap<String, MediaSearchProvider>().apply {
+        put("youtube", YouTubeHtmlSearchProvider())
+    }
+
+    internal fun registerProvider(provider: MediaSearchProvider) {
+        val id = provider.id.trim().lowercase()
+        require(id.isNotEmpty()) { "O provedor precisa ter um identificador." }
+        providers[id] = provider
+    }
+
+    internal fun unregisterProvider(providerId: String) {
+        val id = providerId.trim().lowercase()
+        if (id != "youtube") providers.remove(id)
+    }
 
     suspend fun search(query: String): List<RemoteMediaResult> =
         search(query, providerId = "youtube")
