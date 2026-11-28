@@ -86,6 +86,7 @@ class GaplinDownloadWorker(
             manager.initialize()
 
             val files = manager.download(
+                executionId = id.toString(),
                 item = item,
                 audioOnly = audioOnly,
                 videoHeight = videoHeight,
