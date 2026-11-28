@@ -3,6 +3,7 @@ package com.gaplin.music
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -46,13 +47,13 @@ import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 
-private val DownloadAccent = Color(0xFFB88AFF)
-private val DownloadAccentDeep = Color(0xFF7D4DCE)
-private val DownloadCard = Color(0xFF101E3B)
-private val DownloadCardRaised = Color(0xFF172746)
-private val DownloadMuted = Color(0xFF9BA9C7)
-private val DownloadGreen = Color(0xFF62D5A7)
-private val DownloadPink = Color(0xFFFF72B5)
+private val DownloadAccent = GaplinPalette.PrimarySoft
+private val DownloadAccentDeep = GaplinPalette.PrimaryDeep
+private val DownloadCard = GaplinPalette.Surface
+private val DownloadCardRaised = GaplinPalette.SurfaceRaised
+private val DownloadMuted = GaplinPalette.TextSecondary
+private val DownloadGreen = GaplinPalette.Positive
+private val DownloadPink = GaplinPalette.Danger
 
 private data class PendingDownloadChoice(
     val item: RemoteMediaResult,
@@ -234,20 +235,49 @@ fun DownloadsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Downloads", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                GaplinEyebrow("Central de mídia")
+                Text("Downloads", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp)
                 Text(
-                    if (downloadInProgress) "Seu download está em andamento"
-                    else downloaded.size.toString() + " concluídos • " + engineVersion,
+                    if (downloadInProgress) "Sua transferência está ativa"
+                    else downloaded.size.toString() + " arquivos disponíveis • " + engineVersion,
                     color = DownloadMuted,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
             }
-            IconButton(onClick = {
-                scope.launch { downloaded = manager.listDownloaded() }
-                if (!engineReady) initializeEngine()
-            }) {
-                Icon(Icons.Default.Refresh, "Atualizar downloads e tentar reconectar o motor", tint = DownloadAccent)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                GaplinStatusPill(
+                    if (engineReady) "Motor pronto" else if (engineInitializing) "Iniciando" else "Offline",
+                    if (engineReady) DownloadGreen else if (engineInitializing) GaplinPalette.Warning else DownloadPink
+                )
+                IconButton(onClick = {
+                    scope.launch { downloaded = manager.listDownloaded() }
+                    if (!engineReady) initializeEngine()
+                }) {
+                    Icon(Icons.Default.Refresh, "Atualizar downloads e tentar reconectar o motor", tint = DownloadAccent)
+                }
+            }
+        }
+        if (tasks.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DownloadSummaryCard(
+                    label = "EM ANDAMENTO",
+                    value = tasks.count { it.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando") }.toString(),
+                    modifier = Modifier.weight(1f),
+                    tint = GaplinPalette.Secondary
+                )
+                DownloadSummaryCard(
+                    label = "CONCLUÍDOS",
+                    value = completedCount.toString(),
+                    modifier = Modifier.weight(1f),
+                    tint = DownloadGreen
+                )
+                DownloadSummaryCard(
+                    label = "ARQUIVOS",
+                    value = downloaded.size.toString(),
+                    modifier = Modifier.weight(1f),
+                    tint = DownloadAccent
+                )
             }
         }
 
@@ -290,21 +320,24 @@ fun DownloadsScreen(
             }
             selectedSection == "Pesquisar" -> {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
+                    Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF182A50), Color(0xFF28194C), Color(0xFF101A36))
+                                listOf(Color(0xFF1B2B49), Color(0xFF211F3D), Color(0xFF121B30))
                             )
                         )
+                        .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("ENCONTRE SUA MÍDIA", color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                    Text("O que você quer baixar?", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Pesquise no YouTube ou cole o link de uma mídia que você tem autorização para salvar.", color = DownloadMuted, fontSize = 12.sp)
+                    GaplinEyebrow("Descubra e salve")
+                    Text("Encontre sua próxima mídia", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Pesquise ou cole um link de conteúdo que você tem autorização para salvar.", color = DownloadMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                            .background(Color(0xFF0B1730)).padding(start = 12.dp, end = 5.dp),
+                        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                            .background(Color(0xFF0B1427))
+                            .border(1.dp, GaplinPalette.Outline, GaplinCorners.Control)
+                            .padding(start = 12.dp, end = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.Link, null, tint = DownloadAccent, modifier = Modifier.size(21.dp))
@@ -358,8 +391,10 @@ fun DownloadsScreen(
                         Text("Downloads disponíveis para conteúdos autorizados e sem DRM.", color = DownloadMuted, fontSize = 10.sp)
                     }
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-                            .background(Color(0xFF0B1730).copy(alpha = .72f)).padding(10.dp),
+                        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                            .background(Color(0xFF0B1427))
+                            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+                            .padding(11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -765,7 +800,8 @@ private fun DownloadTaskCard(
     onCancel: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DownloadCard).padding(14.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Card).background(DownloadCard)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card).padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -775,7 +811,7 @@ private fun DownloadTaskCard(
                 tint = if (task.status == "Concluído") DownloadGreen else DownloadAccent
             )
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(task.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(task.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     when {
                         task.audioOnly && task.audioFormat == "mp3" -> "Áudio • MP3 V0"
@@ -834,7 +870,8 @@ private fun DownloadTaskCard(
 @Composable
 private fun DownloadedFileCard(file: DownloadedMedia, onPlay: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(DownloadCard).padding(12.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(DownloadCard)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -866,7 +903,9 @@ private fun EmptyDownloadState(
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Box(
-            Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(DownloadAccentDeep.copy(alpha = .22f)),
+            Modifier.size(62.dp).clip(RoundedCornerShape(20.dp))
+                .background(DownloadAccentDeep.copy(alpha = .20f))
+                .border(1.dp, DownloadAccent.copy(alpha = .22f), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = DownloadAccent, modifier = Modifier.size(27.dp))
