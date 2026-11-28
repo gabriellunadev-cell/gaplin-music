@@ -104,10 +104,11 @@ class GaplinDownloadWorker(
             } else {
                 files.size.toString() + " arquivos adicionados à pasta Downloads/Gaplin Music."
             }
-            Result.success(workDataOf("message" to summary))
+            Result.success(workDataOf("message" to summary, KEY_CANCELLED to false))
         } catch (cancelled: CancellationException) {
             manager.cancelCurrentDownload()
-            throw cancelled
+            if (isStopped) throw cancelled
+            return cancelledResult()
         } catch (error: Exception) {
             if (isStopped) {
                 manager.cancelCurrentDownload()
@@ -120,6 +121,11 @@ class GaplinDownloadWorker(
                 Result.failure(workDataOf(KEY_ERROR to message.take(1800)))
             }
         }
+    }
+
+    private fun cancelledResult(): Result {
+        DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
+        return Result.success(workDataOf(KEY_CANCELLED to true))
     }
 
     private fun persistProgress(stage: String, progress: Float, eta: Long) {
