@@ -90,7 +90,6 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --disable-shared \
   --enable-gpl \
   --enable-libmp3lame \
-  --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,mpeg4_unpack_bframes,null,setts,vp9_superframe,vp9_superframe_split \
   --enable-ffmpeg \
   --enable-ffprobe \
   --disable-ffplay \
@@ -101,6 +100,7 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --disable-avdevice \
   --disable-postproc \
   --disable-everything \
+  --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,mpeg4_unpack_bframes,null,setts,vp9_superframe,vp9_superframe_split \
   --enable-ffmpeg \
   --enable-ffprobe \
   --enable-protocol=file,pipe \
