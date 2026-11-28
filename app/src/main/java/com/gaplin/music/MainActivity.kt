@@ -23,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
@@ -77,13 +78,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
-private val Bg = Color(0xFF050D22)
-private val SurfaceDark = Color(0xFF0D1B3A)
-private val SurfaceRaised = Color(0xFF17284D)
-private val Violet = Color(0xFFEA168F)
-private val VioletSoft = Color(0xFFB67CFF)
-private val Cyan = Color(0xFF4AA8FF)
-private val TextMuted = Color(0xFF8798BD)
+private val Bg = GaplinPalette.Background
+private val SurfaceDark = GaplinPalette.Surface
+private val SurfaceRaised = GaplinPalette.SurfaceRaised
+private val Violet = GaplinPalette.Primary
+private val VioletSoft = GaplinPalette.PrimarySoft
+private val Cyan = GaplinPalette.Secondary
+private val TextMuted = GaplinPalette.TextSecondary
 
 private data class LocalPlaylist(val id: String, val name: String, val trackUris: List<String>)
 
@@ -346,9 +347,22 @@ class MainActivity : ComponentActivity() {
                 player.play()
             }
 
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Violet, secondary = Cyan, background = Bg, surface = SurfaceDark
-            )) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Violet,
+                    onPrimary = Color.White,
+                    secondary = Cyan,
+                    onSecondary = Bg,
+                    background = Bg,
+                    onBackground = GaplinPalette.TextPrimary,
+                    surface = SurfaceDark,
+                    onSurface = GaplinPalette.TextPrimary,
+                    surfaceVariant = SurfaceRaised,
+                    onSurfaceVariant = TextMuted,
+                    outline = GaplinPalette.Outline,
+                    error = GaplinPalette.Danger
+                )
+            ) {
                 LaunchedEffect(playbackError, scanError, controllerFailed) {
                     val message = playbackError ?: scanError ?: if (controllerFailed) {
                         "O serviço de reprodução não conseguiu iniciar. Feche e abra o aplicativo novamente."
@@ -368,11 +382,15 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     bottomBar = {
-                        NavigationBar(containerColor = Color(0xFF08142F), tonalElevation = 0.dp) {
+                        NavigationBar(
+                            containerColor = GaplinPalette.Navigation,
+                            tonalElevation = 0.dp
+                        ) {
                             listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.MORE).forEach { tab ->
                                 val moreSelected = activeTab in setOf(AppTab.HOME, AppTab.FILES, AppTab.FAVORITES, AppTab.MORE)
+                                val isSelected = if (tab == AppTab.MORE) moreSelected else activeTab == tab
                                 NavigationBarItem(
-                                    selected = if (tab == AppTab.MORE) moreSelected else activeTab == tab,
+                                    selected = isSelected,
                                     onClick = {
                                         activeTab = tab
                                         selectedFolder = null
@@ -388,14 +406,22 @@ class MainActivity : ComponentActivity() {
                                                 AppTab.VIDEOS -> Icons.Default.VideoLibrary
                                                 AppTab.DOWNLOADS -> Icons.Default.Download
                                                 else -> Icons.Default.MoreHoriz
-                                            }, contentDescription = tab.label
+                                            },
+                                            contentDescription = tab.label,
+                                            modifier = Modifier.size(if (isSelected) 23.dp else 21.dp)
                                         )
                                     },
-                                    label = { Text(tab.label, fontSize = 11.sp) },
+                                    label = {
+                                        Text(
+                                            tab.label,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                        )
+                                    },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = Color.White,
-                                        selectedTextColor = Violet,
-                                        indicatorColor = Violet.copy(alpha = .19f),
+                                        selectedTextColor = VioletSoft,
+                                        indicatorColor = Violet.copy(alpha = .22f),
                                         unselectedIconColor = TextMuted,
                                         unselectedTextColor = TextMuted
                                     )
@@ -424,7 +450,7 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { scanLibrary(forceRefresh = true) }
                             )
                             AppTab.MUSIC -> {
-                                ScreenHeading("Músicas", "${catalog.audio.size} faixas na sua biblioteca")
+                                ScreenHeading("Sua música", "${catalog.audio.size} faixas na biblioteca")
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
@@ -448,19 +474,26 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
                                     listOf("Músicas", "Recentemente adicionadas", "Playlists", "Pastas", "Artistas", "Álbuns").forEach { section ->
-                                        Text(
-                                            section,
-                                            modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                                                .background(if (musicSection == section) Violet.copy(alpha = .20f) else SurfaceDark)
-                                                .clickable {
-                                                    musicSection = section
-                                                    selectedMusicGroup = null
-                                                    selectedPlaylistId = null
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                                            color = if (musicSection == section) Color.White else TextMuted,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (musicSection == section) FontWeight.Bold else FontWeight.Medium
+                                        FilterChip(
+                                            selected = musicSection == section,
+                                            onClick = {
+                                                musicSection = section
+                                                selectedMusicGroup = null
+                                                selectedPlaylistId = null
+                                            },
+                                            label = { Text(section, fontSize = 11.sp) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = Violet.copy(alpha = .24f),
+                                                selectedLabelColor = Color.White,
+                                                labelColor = TextMuted
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = musicSection == section,
+                                                borderColor = GaplinPalette.Outline,
+                                                selectedBorderColor = Violet.copy(alpha = .72f)
+                                            )
                                         )
                                     }
                                 }
@@ -1107,21 +1140,28 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBrand(onRefresh: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_gaplin_logo),
             contentDescription = "Símbolo Gaplin Music",
-            modifier = Modifier.size(54.dp).padding(end = 7.dp)
+            modifier = Modifier.size(49.dp).padding(end = 6.dp)
         )
-        Column(Modifier.weight(1f)) {
-            Text("GAPLIN", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Text("MUSIC", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text("Seu universo de mídia", color = TextMuted, fontSize = 11.sp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("GAPLIN", color = VioletSoft, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.1.sp)
+            Text("MUSIC", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
+            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 9.sp, letterSpacing = .8.sp)
         }
-        IconButton(onClick = onRefresh) {
-            Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = VioletSoft)
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
+                .background(SurfaceDark)
+                .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            IconButton(onClick = onRefresh) {
+                Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = VioletSoft, modifier = Modifier.size(21.dp))
+            }
         }
     }
 }
@@ -1145,7 +1185,8 @@ private fun MoreScreen(
             onManager
         )
         Spacer(Modifier.height(20.dp))
-        Text("GAPLIN MUSIC", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Spacer(Modifier.height(10.dp))
+        GaplinEyebrow("Gaplin Music")
         Text("Sua mídia. Seu espaço. Sua experiência.", color = TextMuted, fontSize = 12.sp)
     }
 }
@@ -1158,13 +1199,16 @@ private fun MoreOptionCard(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(18.dp))
-            .background(SurfaceDark).clickable(onClick = onClick).padding(15.dp),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(GaplinCorners.Card)
+            .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card)
+            .clickable(onClick = onClick).padding(15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF34236F), Color(0xFF123E69)))),
+            Modifier.size(46.dp).clip(GaplinCorners.Control)
+                .background(Violet.copy(alpha = .16f))
+                .border(1.dp, Violet.copy(alpha = .22f), GaplinCorners.Control),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(24.dp))
@@ -1193,20 +1237,53 @@ private fun HomeScreen(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
             Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0B2857), Color(0xFF25144E), Color(0xFF080F25))))
-                    .padding(19.dp)
+                Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF1A2B4C), Color(0xFF20203E), Color(0xFF111A2F))
+                        )
+                    )
+                    .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
+                    .padding(18.dp)
             ) {
-                Column {
-                    Text("SEU UNIVERSO DE MÍDIA", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Música, filmes e séries.\nTudo em um só lugar.", color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Organize sua biblioteca local com a experiência Gaplin.", color = Color(0xFFD0C5E0), fontSize = 12.sp)
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onMusic) { Icon(Icons.Default.MusicNote, null); Text("Músicas") }
-                        FilledTonalButton(onClick = onVideos) { Icon(Icons.Default.Movie, null); Text("Vídeos") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GaplinStatusPill("Biblioteca local", GaplinPalette.Secondary)
+                    Text(
+                        "Seu entretenimento.\nDo seu jeito.",
+                        color = Color.White,
+                        fontSize = 25.sp,
+                        lineHeight = 30.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Músicas, filmes e séries organizados em um só lugar.",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Button(
+                            onClick = onMusic,
+                            shape = GaplinCorners.Control,
+                            colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Músicas", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = onVideos,
+                            shape = GaplinCorners.Control,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, GaplinPalette.Outline),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Default.Movie, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Vídeos", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -1220,13 +1297,20 @@ private fun HomeScreen(
         }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(SurfaceDark)
-                    .clickable(onClick = onFiles).padding(15.dp),
+                Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                    .background(SurfaceDark)
+                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+                    .clickable(onClick = onFiles).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.FolderOpen, null, tint = VioletSoft, modifier = Modifier.size(28.dp))
+                Box(
+                    Modifier.size(40.dp).clip(GaplinCorners.Small).background(Violet.copy(alpha = .14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.FolderOpen, null, tint = VioletSoft, modifier = Modifier.size(21.dp))
+                }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Explorador de arquivos", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Explorador de arquivos", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Text("Navegue por pastas de áudio e vídeo", color = TextMuted, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
@@ -1259,19 +1343,38 @@ private fun HomeScreen(
 
 @Composable
 private fun StatCard(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(SurfaceDark).padding(12.dp)) {
-        Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextMuted, fontSize = 9.sp, letterSpacing = .7.sp)
+    Column(
+        modifier.clip(GaplinCorners.Control)
+            .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            Modifier.size(31.dp).clip(GaplinCorners.Small).background(Violet.copy(alpha = .14f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(17.dp))
+        }
+        Text(value, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = TextMuted, fontSize = 9.sp, letterSpacing = .8.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 private fun ScreenHeading(title: String, subtitle: String) {
-    Column(Modifier.padding(bottom = 12.dp)) {
-        Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = TextMuted, fontSize = 12.sp)
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.width(3.dp).height(35.dp).clip(RoundedCornerShape(4.dp))
+                .background(Brush.verticalGradient(listOf(Violet, Cyan)))
+        )
+        Column(Modifier.padding(start = 11.dp)) {
+            Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+        }
     }
 }
 
@@ -1283,6 +1386,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
             .padding(bottom = 11.dp)
             .clip(shape)
             .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.Outline, shape)
     ) {
         OutlinedTextField(
             value = value,
@@ -1294,7 +1398,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
             shape = shape,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Violet,
-                unfocusedBorderColor = Color(0xFF50618A),
+                unfocusedBorderColor = Color.Transparent,
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
                 focusedTextColor = Color.White,
@@ -1332,7 +1436,7 @@ private fun AudioList(
             }
         }
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(tracks, key = { it.uri.toString() }) { track ->
                 AudioRow(track, current, track.uri.toString() in favorites, { onPlay(track) }, { onFavorite(track) })
             }
@@ -1348,16 +1452,28 @@ private fun AudioRow(
     onPlay: () -> Unit,
     onFavorite: (() -> Unit)?
 ) {
+    val isCurrent = current?.uri == track.uri
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-            .background(if (current?.uri == track.uri) SurfaceRaised else Color.Transparent)
-            .clickable(onClick = onPlay).padding(horizontal = 9.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+            .background(if (isCurrent) SurfaceRaised else SurfaceDark)
+            .border(
+                width = 1.dp,
+                color = if (isCurrent) Violet.copy(alpha = .52f) else GaplinPalette.OutlineSoft,
+                shape = GaplinCorners.Control
+            )
+            .clickable(onClick = onPlay).padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TrackArtwork(track, Modifier.size(43.dp).clip(RoundedCornerShape(12.dp)))
+        TrackArtwork(track, Modifier.size(48.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isCurrent) {
+                    Text("SELECIONADA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Spacer(Modifier.width(5.dp))
+                }
+                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         if (onFavorite != null) {
             IconButton(onClick = onFavorite) {
@@ -1371,11 +1487,12 @@ private fun AudioRow(
 @Composable
 private fun VideoRow(video: VideoEntry, onPlay: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SurfaceDark)
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
             .clickable(onClick = onPlay).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        VideoArtwork(video, Modifier.size(116.dp, 72.dp).clip(RoundedCornerShape(11.dp)))
+        VideoArtwork(video, Modifier.size(124.dp, 76.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(video.folderName, color = TextMuted, fontSize = 11.sp, maxLines = 1)
@@ -1547,13 +1664,21 @@ private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
 @Composable
 private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF35217A), Color(0xFF8F247B), Color(0xFF172B56))))
-            .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+            .background(SurfaceRaised)
+            .border(1.dp, Violet.copy(alpha = .30f), GaplinCorners.Control)
+            .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TrackArtwork(track, Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)))
+        TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("TOCANDO AGORA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
+                if (playing) {
+                    Spacer(Modifier.width(5.dp))
+                    Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
+                }
+            }
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = TextMuted, fontSize = 10.sp, maxLines = 1)
         }
@@ -2312,12 +2437,19 @@ private fun VideoPlaybackPanel(player: Player, title: String, onClose: () -> Uni
 @Composable
 private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, message: String) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 14.dp),
+        Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(38.dp))
-        Spacer(Modifier.height(11.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Box(
+            Modifier.size(64.dp).clip(RoundedCornerShape(21.dp))
+                .background(Violet.copy(alpha = .13f))
+                .border(1.dp, Violet.copy(alpha = .22f), RoundedCornerShape(21.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(13.dp))
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Spacer(Modifier.height(5.dp))
         Text(message, color = TextMuted, fontSize = 12.sp, lineHeight = 18.sp)
     }
