@@ -148,6 +148,7 @@ class MainActivity : ComponentActivity() {
         requestMissingPermissions()
 
         setContent {
+            val libraryRepository = remember { MediaLibraryRepository(this@MainActivity) }
             var catalog by remember { mutableStateOf(MediaSnapshot(emptyList(), emptyList())) }
             var activeTab by remember { mutableStateOf(AppTab.MUSIC) }
             var search by remember { mutableStateOf("") }
@@ -191,20 +192,11 @@ class MainActivity : ComponentActivity() {
                     scanInProgress = true
                     val treeUri = selectedTreeUri
                     try {
-                        val snapshot = withContext(Dispatchers.IO) {
-                            val indexed = MediaCatalog.scan(
-                                this@MainActivity,
-                                includeAudio = audioPermission,
-                                includeVideo = videoPermission
-                            )
-                            val selected = treeUri?.let {
-                                MediaCatalog.scanSelectedTree(this@MainActivity, it)
-                            }
-                            if (selected == null) indexed else MediaSnapshot(
-                                audio = (indexed.audio + selected.audio).distinctBy { it.uri.toString() },
-                                videos = (indexed.videos + selected.videos).distinctBy { it.uri.toString() }
-                            )
-                        }
+                        val snapshot = libraryRepository.scan(
+                            includeAudio = audioPermission,
+                            includeVideo = videoPermission,
+                            selectedTreeUri = treeUri
+                        )
                         catalog = snapshot
                         favoriteUris = loadFavorites()
                     } catch (_: SecurityException) {
