@@ -7,6 +7,7 @@ on:
       - refactor/stability-and-player-ui
       - feature/file-manager-smart-duplicates
       - fix/premium-player-3d-ui-20261029
+      - release/1.4.11-refinement
   pull_request:
     branches:
       - main
@@ -125,6 +126,8 @@ jobs:
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           grep -q "yt-dlp==2026.10.26" yt-dlp-runtime/build.gradle
           grep -q "mutagen==1.47.0" yt-dlp-runtime/build.gradle
+          grep -q 'versionCode = 28' app/build.gradle.kts
+          grep -q 'versionName = "1.4.11"' app/build.gradle.kts
 
       - name: Install and verify yt-dlp EJS Python package
         run: |
@@ -147,7 +150,7 @@ jobs:
           unzip -l "$APK" | grep -q "lib/x86_64/libffmpeg.so"
           unzip -l "$APK" | grep -q "lib/arm64-v8a/libffprobe.so"
           unzip -l "$APK" | grep -q "lib/x86_64/libffprobe.so"
-          sha256sum "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
           ls -lh "$APK"
 
       # Publish the installable APK as soon as the build is verified.
@@ -155,8 +158,10 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: gaplin-music-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: gaplin-music-1.4.11-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 14
 
