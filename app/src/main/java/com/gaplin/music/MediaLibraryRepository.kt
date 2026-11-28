@@ -2,21 +2,38 @@ package com.gaplin.music
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Owns library I/O so Compose screens only receive immutable media snapshots.
- * MediaStore and SAF queries always execute off the main thread.
+ * Owns MediaStore/SAF I/O so Compose screens only receive immutable snapshots.
+ * A short cache avoids repeating full scans during rapid foreground transitions.
  */
 internal class MediaLibraryRepository(context: Context) {
     private val appContext = context.applicationContext
+    private var cachedSnapshot: MediaSnapshot? = null
+    private var cachedKey: String? = null
+    private var cachedAtElapsedMs: Long = 0L
 
     suspend fun scan(
         includeAudio: Boolean,
         includeVideo: Boolean,
-        selectedTreeUri: Uri?
+        selectedTreeUri: Uri?,
+        forceRefresh: Boolean = false
     ): MediaSnapshot = withContext(Dispatchers.IO) {
+        val key = "$includeAudio|$includeVideo|$selectedTreeUri"
+        val now = SystemClock.elapsedRealtime()
+        val previous = cachedSnapshot
+        if (
+            !forceRefresh &&
+            previous != null &&
+            cachedKey == key &&
+            now - cachedAtElapsedMs < CACHE_TTL_MS
+        ) {
+            return@withContext previous
+        }
+
         val indexed = MediaCatalog.scan(
             appContext,
             includeAudio = includeAudio,
@@ -24,11 +41,25 @@ internal class MediaLibraryRepository(context: Context) {
         )
         val selected = selectedTreeUri?.let {
             MediaCatalog.scanSelectedTree(appContext, it)
-        } ?: return@withContext indexed
+        } ?: indexed
 
-        MediaSnapshot(
+        val snapshot = if (selected === indexed) indexed else MediaSnapshot(
             audio = (indexed.audio + selected.audio).distinctBy { it.uri.toString() },
             videos = (indexed.videos + selected.videos).distinctBy { it.uri.toString() }
         )
+        cachedSnapshot = snapshot
+        cachedKey = key
+        cachedAtElapsedMs = now
+        snapshot
+    }
+
+    fun invalidate() {
+        cachedSnapshot = null
+        cachedKey = null
+        cachedAtElapsedMs = 0L
+    }
+
+    private companion object {
+        const val CACHE_TTL_MS = 8_000L
     }
 }
