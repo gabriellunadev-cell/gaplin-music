@@ -445,16 +445,30 @@ object MediaCatalog {
                     val ext = name.substringAfterLast('.', "").lowercase()
                     val folder = "SAF: $relativePath"
                     val folderName = relativePath.substringAfterLast('/').ifBlank { root.name ?: "Pasta selecionada" }
+                    val modifiedSeconds = runCatching { file.lastModified() / 1000L }.getOrDefault(0L)
                     when (ext) {
-                        in audioExt -> audio += AudioTrack(
-                            title = name.substringBeforeLast('.'),
-                            artist = "Arquivo local",
-                            uri = file.uri,
-                            folderPath = folder,
-                            durationMs = 0L,
-                            dateAddedEpochSeconds = file.lastModified() / 1000L,
-                            mimeType = file.type
-                        )
+                        in audioExt -> {
+                            // SAF files do not always have MediaStore metadata. Read embedded tags
+                            // and artwork so music selected from external folders is not shown as
+                            // an untitled, zero-duration generic file.
+                            val embedded = readEmbeddedAudioMetadata(
+                                context = context,
+                                uri = file.uri,
+                                cacheKey = "saf-${file.uri.toString().hashCode()}-$modifiedSeconds"
+                            )
+                            audio += AudioTrack(
+                                title = embedded.title?.takeIf(String::isNotBlank)
+                                    ?: name.substringBeforeLast('.'),
+                                artist = embedded.artist?.takeIf(String::isNotBlank) ?: "Artista desconhecido",
+                                uri = file.uri,
+                                folderPath = folder,
+                                durationMs = readDuration(context, file.uri),
+                                album = embedded.album?.takeIf(String::isNotBlank) ?: "Álbum desconhecido",
+                                artworkUri = embedded.artworkUri,
+                                dateAddedEpochSeconds = modifiedSeconds,
+                                mimeType = file.type?.takeIf(String::isNotBlank) ?: downloadedMime(name)
+                            )
+                        }
                         in videoExt -> {
                             val match = Regex("(?i)S(\\d{1,2})E(\\d{1,3})").find(name)
                                 ?: Regex("(?i)(\\d{1,2})x(\\d{1,3})").find(name)
@@ -464,10 +478,11 @@ object MediaCatalog {
                                 uri = file.uri,
                                 folderPath = folder,
                                 folderName = folderName,
-                                durationMs = 0L,
+                                durationMs = readDuration(context, file.uri),
                                 sizeBytes = runCatching { file.length() }.getOrDefault(0L),
                                 season = match?.groupValues?.getOrNull(1)?.toIntOrNull(),
-                                episode = match?.groupValues?.getOrNull(2)?.toIntOrNull()
+                                episode = match?.groupValues?.getOrNull(2)?.toIntOrNull(),
+                                mimeType = file.type?.takeIf(String::isNotBlank) ?: downloadedMime(name)
                             )
                         }
                     }
