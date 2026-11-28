@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão atual desta branch: 1.4.12 (versionCode 29, targetSdk 36).**
+**Versão atual desta branch: 1.4.13 (versionCode 30, targetSdk 36).**
 
 ## Recursos
 
@@ -13,6 +13,7 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Equalizador e visualizador de espectro.
 - Central de downloads com seleção de qualidade, fila persistente com WorkManager, cancelamento, repetição e integração yt-dlp/FFmpeg.
 - Gerenciador de arquivos com filtros, análise SHA-256 de duplicados, cópia e exclusão autorizada pelo Android.
+- Interface renovada com paleta consistente, navegação mais clara, cartões de mídia refinados e estados de download com leitura rápida.
 
 ## Tecnologias
 
