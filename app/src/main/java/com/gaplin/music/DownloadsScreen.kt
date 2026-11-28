@@ -94,7 +94,7 @@ fun DownloadsScreen(
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
     // The source of truth is WorkManager's persistent database, not Compose memory.
-    val tasks = workInfos.map(DownloadExecutionRuntime::toUiTask)
+    val tasks = workInfos.map { DownloadExecutionRuntime.toUiTask(it, context) }
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -204,7 +204,7 @@ fun DownloadsScreen(
             task.source.url == item.url &&
                 task.audioOnly == audioOnly &&
                 (audioOnly && task.audioFormat == audioFormat || !audioOnly && task.videoHeight == videoHeight) &&
-                task.status in setOf("Na fila", "Verificando", "Preparando", "Baixando", "Concluído")
+                task.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
         }
         if (duplicate) {
             downloadMessage = "Este conteúdo já está na fila ou foi baixado."
@@ -489,7 +489,10 @@ fun DownloadsScreen(
                                 task = task,
                                 onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
                                 onCancel = {
-                                    runCatching { workManager.cancelWorkById(java.util.UUID.fromString(task.id)) }
+                                    DownloadExecutionRuntime.requestCancel(context, task.id)
+                                    if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
+                                        manager.cancelCurrentDownload()
+                                    }
                                 }
                             )
                         }
