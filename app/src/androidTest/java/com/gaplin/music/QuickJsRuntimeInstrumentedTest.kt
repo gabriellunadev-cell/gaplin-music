@@ -22,6 +22,6 @@ class QuickJsRuntimeInstrumentedTest {
         assertTrue("The packaged QuickJS Android executable did not start: $engine", engine.contains("QuickJS-NG"))
         assertTrue("The packaged FFmpeg executable did not start: $engine", engine.contains("FFmpeg"))
         assertTrue("The embedded yt-dlp-ejs package is missing: $pythonPackages", pythonPackages.contains("yt-dlp-ejs 0.8.0"))
-        assertTrue("The Mutagen cover-art library is missing: $pythonPackages", pythonPackages.contains("mutagen 1.47.0"))
+        assertTrue("The Mutagen cover-art library is missing: $pythonPackages", pythonPackages.contains("mutagen 1.48.1"))
     }
 }
