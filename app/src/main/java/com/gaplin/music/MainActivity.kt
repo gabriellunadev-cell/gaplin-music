@@ -1024,24 +1024,31 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestMissingPermissions() {
-        val permissions = if (Build.VERSION.SDK_INT >= 34) {
-            buildList {
-                if (!audioPermission) {
-                    add(Manifest.permission.READ_MEDIA_AUDIO)
+        val permissions = buildList {
+            when {
+                Build.VERSION.SDK_INT >= 34 -> {
+                    if (!audioPermission) add(Manifest.permission.READ_MEDIA_AUDIO)
+                    if (!videoPermission) {
+                        add(Manifest.permission.READ_MEDIA_VIDEO)
+                        add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                    }
                 }
-                if (!videoPermission) {
-                    add(Manifest.permission.READ_MEDIA_VIDEO)
-                    add(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                Build.VERSION.SDK_INT >= 33 -> {
+                    if (!audioPermission) add(Manifest.permission.READ_MEDIA_AUDIO)
+                    if (!videoPermission) add(Manifest.permission.READ_MEDIA_VIDEO)
                 }
-            }.toTypedArray()
-        } else if (Build.VERSION.SDK_INT >= 33) {
-            buildList {
-                if (!audioPermission) add(Manifest.permission.READ_MEDIA_AUDIO)
-                if (!videoPermission) add(Manifest.permission.READ_MEDIA_VIDEO)
-            }.toTypedArray()
-        } else if (!audioPermission || !videoPermission) {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        } else emptyArray()
+                !audioPermission || !videoPermission -> add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            if (
+                Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
         if (permissions.isNotEmpty()) permissionLauncher.launch(permissions)
     }
 
