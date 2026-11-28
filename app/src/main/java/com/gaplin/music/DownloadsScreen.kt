@@ -1,7 +1,5 @@
 package com.gaplin.music
 
-import android.os.Handler
-import android.os.Looper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -45,7 +43,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.getWorkInfosByTagFlow
 
 private val DownloadAccent = Color(0xFFB88AFF)
 private val DownloadAccentDeep = Color(0xFF7D4DCE)
@@ -66,9 +66,11 @@ fun DownloadsScreen(
     onPlayDownloaded: (DownloadedMedia) -> Unit
 ) {
     val context = LocalContext.current
-    val manager = remember { YtDlpDownloadManager(context) }
+    val manager = remember { DownloadManagerProvider.get(context) }
+    val workManager = remember { WorkManager.getInstance(context) }
     val scope = rememberCoroutineScope()
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val workInfos by workManager.getWorkInfosByTagFlow(DownloadExecutionRuntime.WORK_TAG)
+        .collectAsState(initial = emptyList())
 
     var engineReady by remember { mutableStateOf(false) }
     var engineInitializing by remember { mutableStateOf(false) }
@@ -84,12 +86,18 @@ fun DownloadsScreen(
     var results by remember { mutableStateOf<List<RemoteMediaResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
-    val downloadInProgress by DownloadExecutionRuntime.active.collectAsState()
-    val completionVersion by DownloadExecutionRuntime.completionVersion.collectAsState()
+    val downloadInProgress = workInfos.any {
+        it.state == WorkInfo.State.ENQUEUED ||
+            it.state == WorkInfo.State.BLOCKED ||
+            it.state == WorkInfo.State.RUNNING
+    }
+    val completedCount = workInfos.count { it.state == WorkInfo.State.SUCCEEDED }
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
-    // Shared process state keeps queue/progress cards visible when this tab is recreated.
-    val tasks = DownloadExecutionRuntime.tasks
+    // The source of truth is WorkManager's persistent database, not Compose memory.
+    val tasks = workInfos
+        .sortedByDescending { it.enqueueTime }
+        .map(DownloadExecutionRuntime::toUiTask)
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -129,10 +137,13 @@ fun DownloadsScreen(
         initializeEngine()
     }
 
-    LaunchedEffect(manager, engineReady, completionVersion) {
+    LaunchedEffect(manager, engineReady, completedCount) {
         if (engineReady) {
             runCatching { manager.listDownloaded() }
-                .onSuccess { downloaded = it }
+                .onSuccess {
+                    downloaded = it
+                    if (completedCount > 0) onLibraryRefresh()
+                }
         }
     }
 
@@ -199,108 +210,25 @@ fun DownloadsScreen(
                 task.status in setOf("Na fila", "Verificando", "Preparando", "Baixando", "Concluído")
         }
         if (duplicate) {
-            downloadMessage = "Este conteúdo já está na fila ou foi baixado nesta sessão."
-            selectedSection = "Fila"
-            return
-        }
-        val requestKey = if (audioOnly) {
-            "${item.url}|audio|$audioFormat"
-        } else {
-            "${item.url}|video|$videoHeight"
-        }
-        if (!DownloadExecutionRuntime.reserveRequest(requestKey)) {
-            downloadMessage = if (DownloadExecutionRuntime.isCompletedRequest(requestKey)) {
-                "Este conteúdo já foi baixado nesta sessão."
-            } else {
-                "Este conteúdo já está em processamento em outra aba."
-            }
+            downloadMessage = "Este conteúdo já está na fila ou foi baixado."
             selectedSection = "Fila"
             return
         }
 
-        val taskId = item.id + "_" + System.currentTimeMillis()
-        tasks.add(
-            DownloadUiTask(
-                id = taskId,
-                title = item.title,
-                source = item,
+        runCatching {
+            DownloadExecutionRuntime.enqueue(
+                context = context,
+                item = item,
                 audioOnly = audioOnly,
                 videoHeight = videoHeight,
-                audioFormat = audioFormat,
-                status = "Na fila"
+                audioFormat = audioFormat
             )
-        )
-        selectedResult = null
-        selectedSection = "Fila"
-        downloadMessage = "Adicionado à fila de downloads."
-
-        // Downloads run one at a time. The Mutex preserves FIFO order and avoids
-        // racing the embedded Python runtime or publishing files concurrently.
-        DownloadExecutionRuntime.scope.launch {
-            DownloadExecutionRuntime.mutex.withLock {
-                DownloadExecutionRuntime.active.value = true
-                val queuedIndex = tasks.indexOfFirst { it.id == taskId }
-                if (queuedIndex >= 0) {
-                    tasks[queuedIndex] = tasks[queuedIndex].copy(status = "Verificando")
-                }
-                try {
-                    val files = manager.download(
-                        item = item,
-                        audioOnly = audioOnly,
-                        videoHeight = videoHeight,
-                        audioFormat = audioFormat,
-                        onStage = { stage ->
-                            mainHandler.post {
-                                val index = tasks.indexOfFirst { it.id == taskId }
-                                if (index >= 0) {
-                                    val status = if (stage == "Validando disponibilidade") "Verificando" else "Preparando"
-                                    tasks[index] = tasks[index].copy(status = status)
-                                }
-                            }
-                        },
-                        onProgress = { progress, eta ->
-                            mainHandler.post {
-                                val index = tasks.indexOfFirst { it.id == taskId }
-                                if (index >= 0) {
-                                    tasks[index] = tasks[index].copy(
-                                        progress = progress,
-                                        etaSeconds = eta,
-                                        status = "Baixando"
-                                    )
-                                }
-                            }
-                        }
-                    )
-                    runCatching { manager.listDownloaded() }
-                        .onSuccess { downloaded = it }
-                    DownloadExecutionRuntime.completeRequest(requestKey)
-                    DownloadExecutionRuntime.completionVersion.value += 1
-                    val index = tasks.indexOfFirst { it.id == taskId }
-                    if (index >= 0) {
-                        tasks[index] = tasks[index].copy(
-                            progress = 100f,
-                            etaSeconds = 0L,
-                            status = "Concluído"
-                        )
-                    }
-                    downloadMessage = if (files.size == 1) {
-                        "Download concluído: " + files.first().fileName
-                    } else {
-                        files.size.toString() + " arquivos adicionados à pasta Downloads/Gaplin Music."
-                    }
-                    runCatching { onLibraryRefresh() }
-                } catch (error: Exception) {
-                    DownloadExecutionRuntime.releaseRequest(requestKey)
-                    val message = error.message ?: "Falha ao baixar esta mídia."
-                    val index = tasks.indexOfFirst { it.id == taskId }
-                    if (index >= 0) {
-                        tasks[index] = tasks[index].copy(status = "Falhou", error = message)
-                    }
-                    downloadMessage = message
-                } finally {
-                    DownloadExecutionRuntime.active.value = false
-                }
-            }
+        }.onSuccess {
+            selectedResult = null
+            selectedSection = "Fila"
+            downloadMessage = "Adicionado à fila persistente de downloads."
+        }.onFailure { error ->
+            downloadMessage = error.message ?: "Não foi possível adicionar à fila."
         }
     }
 
@@ -549,8 +477,11 @@ fun DownloadsScreen(
                     ) {
                         tasks.forEach { task ->
                             DownloadTaskCard(
-                                task,
-                                onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) }
+                                task = task,
+                                onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
+                                onCancel = {
+                                    runCatching { workManager.cancelWorkById(java.util.UUID.fromString(task.id)) }
+                                }
                             )
                         }
                     }
@@ -811,7 +742,11 @@ private fun DownloadDetail(
 }
 
 @Composable
-private fun DownloadTaskCard(task: DownloadUiTask, onRetry: () -> Unit) {
+private fun DownloadTaskCard(
+    task: DownloadUiTask,
+    onRetry: () -> Unit,
+    onCancel: () -> Unit
+) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(DownloadCard).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -851,6 +786,15 @@ private fun DownloadTaskCard(task: DownloadUiTask, onRetry: () -> Unit) {
                 color = DownloadMuted,
                 fontSize = 10.sp
             )
+        }
+        if (task.status in setOf("Na fila", "Verificando", "Preparando", "Baixando")) {
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.align(Alignment.End),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
+            ) {
+                Text("Cancelar download", color = DownloadPink, fontSize = 11.sp)
+            }
         }
         if (task.error != null) {
             Text(task.error, color = DownloadPink, fontSize = 10.sp)
