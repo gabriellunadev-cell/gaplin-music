@@ -138,6 +138,7 @@ class GaplinDownloadWorker(
     private fun stageLabel(stage: String): String = when (stage) {
         "Validando disponibilidade" -> "Verificando"
         "Iniciando transferência" -> "Preparando"
+        "Baixando" -> "Baixando"
         else -> "Preparando"
     }
 
@@ -154,9 +155,7 @@ class GaplinDownloadWorker(
         createForegroundInfo("Download em andamento", 0)
 
     override fun onStopped() {
-        if (this::class.java.isInstance(this)) {
-            runCatching { manager.cancelCurrentDownload() }
-        }
+        runCatching { manager.cancelCurrentDownload() }
         super.onStopped()
     }
 
