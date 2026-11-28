@@ -1629,7 +1629,8 @@ private fun MusicGroupCard(
 @Composable
 private fun PlaylistCard(name: String, count: Int, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(SurfaceDark)
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
