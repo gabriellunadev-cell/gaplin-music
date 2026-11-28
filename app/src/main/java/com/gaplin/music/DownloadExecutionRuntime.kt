@@ -30,6 +30,7 @@ internal data class DownloadUiTask(
  */
 internal object DownloadExecutionRuntime {
     const val WORK_TAG = "gaplin-download"
+    const val UNIQUE_QUEUE = "gaplin-download-queue"
     private const val CANCELLATION_PREFS = "gaplin_download_queue"
     private const val KEY_CANCELLED = "cancelled"
 
