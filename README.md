@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão atual desta branch: 1.4.11 (versionCode 28).**
+**Versão atual desta branch: 1.4.12 (versionCode 29, targetSdk 36).**
 
 ## Recursos
 
@@ -11,14 +11,14 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Biblioteca local de música e vídeo, pastas SAF e downloads do Gaplin.
 - Playlists, favoritos, histórico de adição e capas/metadados incorporados.
 - Equalizador e visualizador de espectro.
-- Central de downloads com seleção de qualidade, fila e integração yt-dlp/FFmpeg.
+- Central de downloads com seleção de qualidade, fila persistente com WorkManager, cancelamento, repetição e integração yt-dlp/FFmpeg.
 - Gerenciador de arquivos com filtros, análise SHA-256 de duplicados, cópia e exclusão autorizada pelo Android.
 
 ## Tecnologias
 
 - Kotlin, Jetpack Compose e Material 3
 - AndroidX Media3
-- yt-dlp + yt-dlp-ejs + QuickJS-NG
+- yt-dlp 2026.11.23 + yt-dlp-ejs 0.8.0 + QuickJS-NG
 - FFmpeg / FFprobe / LAME
 - Chaquopy para o runtime Python
 
@@ -57,7 +57,7 @@ O workflow `.github/workflows/android-build.yml` prepara os binários nativos pa
 
 - Arquivos escolhidos via seletor de pastas usam permissões persistentes concedidas pelo Android.
 - Downloads públicos e autorizados são publicados em `Downloads/Gaplin Music` quando suportado.
-- O runtime de downloads é local ao processo; uma interrupção forçada do processo pode interromper uma tarefa em andamento.
+- A fila é persistida pelo WorkManager e executada em primeiro plano com notificação; tarefas canceladas ou interrompidas pelo sistema podem ser reagendadas conforme as políticas do Android e o estado da origem.
 - Baixe somente conteúdo que você possui ou tem autorização para salvar. O aplicativo não remove DRM nem contorna controles de acesso.
 
 ## Licenças
