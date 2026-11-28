@@ -126,14 +126,14 @@ jobs:
           test -d "$ANDROID_HOME/platforms/android-36"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
           grep -q "yt-dlp==2026.11.23" yt-dlp-runtime/build.gradle
-          grep -q "mutagen==1.47.0" yt-dlp-runtime/build.gradle
+          grep -q "mutagen==1.48.1" yt-dlp-runtime/build.gradle
           grep -q 'targetSdk = 36' app/build.gradle.kts
           grep -q 'versionCode = 29' app/build.gradle.kts
           grep -q 'versionName = "1.4.12"' app/build.gradle.kts
 
       - name: Install and verify yt-dlp EJS Python package
         run: |
-          python -m pip install --disable-pip-version-check "yt-dlp==2026.11.23" "yt-dlp-ejs==0.8.0" "mutagen==1.47.0"
+          python -m pip install --disable-pip-version-check "yt-dlp==2026.11.23" "yt-dlp-ejs==0.8.0" "mutagen==1.48.1"
           python -c "from importlib.metadata import version; assert version('yt-dlp-ejs') == '0.8.0'; assert version('mutagen') == '1.47.0'; print('yt-dlp-ejs', version('yt-dlp-ejs'), 'mutagen', version('mutagen'))"
 
       - name: Test downloader option adapter
