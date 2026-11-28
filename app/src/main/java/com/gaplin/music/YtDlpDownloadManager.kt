@@ -475,8 +475,13 @@ class YtDlpDownloadManager(context: Context) {
                 request.addOption("--no-playlist")
             }
 
-            val callback = DownloadProgressCallback { progress, eta, _ ->
-                onProgress(progress.coerceIn(0f, 100f), eta.coerceAtLeast(0L))
+            val callback = object : DownloadProgressCallback {
+                override fun onProgressUpdate(progress: Float, etaInSeconds: Long, line: String?) {
+                    onProgress(progress.coerceIn(0f, 100f), etaInSeconds.coerceAtLeast(0L))
+                }
+
+                override fun isCancelled(): Boolean =
+                    Thread.currentThread().isInterrupted || activeExecution?.isCancelled == true
             }
 
             val diagnostics = CopyOnWriteArrayList<String>()
