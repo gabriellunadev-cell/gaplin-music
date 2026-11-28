@@ -20,6 +20,8 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.CancellationException
 
 data class DownloadedMedia(
     val uri: Uri,
@@ -35,6 +37,9 @@ class YtDlpDownloadManager(context: Context) {
 
     @Volatile
     private var initialized = false
+
+    @Volatile
+    private var activeExecution: Future<*>? = null
 
     private val tempDirectory: File by lazy {
         File(
@@ -55,6 +60,10 @@ class YtDlpDownloadManager(context: Context) {
 
     @Volatile
     private var ffmpegVersion: String = "não iniciado"
+
+    fun cancelCurrentDownload() {
+        activeExecution?.cancel(true)
+    }
 
     fun engineVersion(): String = runCatching {
         val ytDlpVersion = YtDlp.getVersion().substringBefore(" +")
