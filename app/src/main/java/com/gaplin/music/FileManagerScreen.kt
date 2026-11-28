@@ -137,7 +137,7 @@ fun FileManagerScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ManagerAccent,
-                    unfocusedBorderColor = Color(0xFF3B4C72),
+                    unfocusedBorderColor = GaplinPalette.Outline,
                     focusedContainerColor = ManagerSurface,
                     unfocusedContainerColor = ManagerSurface,
                     focusedTextColor = Color.White,
