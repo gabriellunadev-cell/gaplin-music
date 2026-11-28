@@ -84,8 +84,9 @@ internal object DownloadExecutionRuntime {
         return request.id
     }
 
-    fun toUiTask(info: WorkInfo): DownloadUiTask {
+    fun toUiTask(info: WorkInfo, context: Context): DownloadUiTask {
         val data = info.inputData
+        val cancellationRequested = isCancellationRequested(context, info.id.toString())
         val kind = runCatching {
             RemoteMediaKind.valueOf(data.getString(KEY_KIND) ?: RemoteMediaKind.VIDEO.name)
         }.getOrDefault(RemoteMediaKind.VIDEO)
@@ -100,12 +101,18 @@ internal object DownloadExecutionRuntime {
             subtitle = data.getString(KEY_SUBTITLE).orEmpty()
         )
         val stage = info.progress.getString(GaplinDownloadWorker.KEY_STAGE)
-        val status = when (info.state) {
-            WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> "Na fila"
-            WorkInfo.State.RUNNING -> stage ?: "Preparando"
-            WorkInfo.State.SUCCEEDED -> "Concluído"
-            WorkInfo.State.FAILED -> "Falhou"
-            WorkInfo.State.CANCELLED -> "Cancelado"
+        val status = when {
+            cancellationRequested && (
+                info.state == WorkInfo.State.ENQUEUED ||
+                    info.state == WorkInfo.State.BLOCKED ||
+                    info.state == WorkInfo.State.RUNNING
+            ) -> "Cancelando"
+            info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED -> "Na fila"
+            info.state == WorkInfo.State.RUNNING -> stage ?: "Preparando"
+            info.state == WorkInfo.State.SUCCEEDED ->
+                if (info.outputData.getBoolean(KEY_CANCELLED, false)) "Cancelado" else "Concluído"
+            info.state == WorkInfo.State.FAILED -> "Falhou"
+            else -> "Cancelado"
         }
         return DownloadUiTask(
             id = info.id.toString(),
@@ -120,6 +127,22 @@ internal object DownloadExecutionRuntime {
             error = info.outputData.getString(GaplinDownloadWorker.KEY_ERROR)
         )
     }
+
+    fun requestCancel(context: Context, workId: String) {
+        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(cancelKey(workId), true).apply()
+    }
+
+    fun isCancellationRequested(context: Context, workId: String): Boolean =
+        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(cancelKey(workId), false)
+
+    fun clearCancellationRequest(context: Context, workId: String) {
+        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(cancelKey(workId)).apply()
+    }
+
+    private fun cancelKey(workId: String): String = "cancel_" + workId
 
     fun clearFinishedHistory(context: Context) {
         WorkManager.getInstance(context.applicationContext).pruneWork()
