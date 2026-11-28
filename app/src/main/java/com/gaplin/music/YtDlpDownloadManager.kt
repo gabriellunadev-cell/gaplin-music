@@ -481,7 +481,9 @@ class YtDlpDownloadManager(context: Context) {
                 }
 
                 override fun isCancelled(): Boolean =
-                    Thread.currentThread().isInterrupted || activeExecution?.isCancelled == true
+                    Thread.currentThread().isInterrupted ||
+                        activeExecution?.isCancelled == true ||
+                        DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)
             }
 
             val diagnostics = CopyOnWriteArrayList<String>()
@@ -503,7 +505,11 @@ class YtDlpDownloadManager(context: Context) {
                 throw CancellationException("Download cancelado.")
             } catch (error: ExecutionException) {
                 val cause = error.cause ?: error
-                if (cause is InterruptedException || execution.isCancelled) {
+                if (
+                    cause is InterruptedException ||
+                    execution.isCancelled ||
+                    DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)
+                ) {
                     throw CancellationException("Download cancelado.")
                 }
                 throw IllegalStateException(
@@ -512,6 +518,10 @@ class YtDlpDownloadManager(context: Context) {
                 )
             } finally {
                 if (activeExecution === execution) activeExecution = null
+            }
+
+            if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
+                throw CancellationException("Download cancelado.")
             }
 
             if (!response.isSuccess) {
