@@ -100,6 +100,7 @@ class GaplinDownloadWorker(
             )
 
             setProgress(workDataOf(KEY_STAGE to "Concluído", KEY_PROGRESS to 100f, KEY_ETA to 0L))
+            DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
             val summary = if (files.size == 1) {
                 "Download concluído: " + files.first().fileName
             } else {
@@ -124,14 +125,16 @@ class GaplinDownloadWorker(
         }
     }
 
-    private fun failureResult(message: String): Result =
-        Result.success(
+    private fun failureResult(message: String): Result {
+        DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
+        return Result.success(
             workDataOf(
                 "failed" to true,
                 KEY_ERROR to message.take(1800),
                 KEY_CANCELLED to false
             )
         )
+    }
 
     private fun cancelledResult(): Result {
         DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
