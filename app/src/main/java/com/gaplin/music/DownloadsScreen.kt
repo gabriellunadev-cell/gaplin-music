@@ -95,9 +95,7 @@ fun DownloadsScreen(
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
     // The source of truth is WorkManager's persistent database, not Compose memory.
-    val tasks = workInfos
-        .sortedByDescending { it.enqueueTime }
-        .map(DownloadExecutionRuntime::toUiTask)
+    val tasks = workInfos.map(DownloadExecutionRuntime::toUiTask)
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
