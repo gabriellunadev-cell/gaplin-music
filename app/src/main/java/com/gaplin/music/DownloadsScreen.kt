@@ -369,15 +369,22 @@ fun DownloadsScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         listOf("Pesquisar", "YouTube", "Música", "Mais").forEach { source ->
                             val selected = selectedSource == source
-                            Text(
-                                source,
-                                modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                                    .background(if (selected) DownloadAccentDeep.copy(alpha = .48f) else Color.White.copy(alpha = .06f))
-                                    .clickable { selectedSource = source }
-                                    .padding(horizontal = 13.dp, vertical = 8.dp),
-                                color = if (selected) Color.White else DownloadMuted,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedSource = source },
+                                label = { Text(source, fontSize = 11.sp) },
+                                shape = RoundedCornerShape(13.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = DownloadAccentDeep.copy(alpha = .32f),
+                                    selectedLabelColor = Color.White,
+                                    labelColor = DownloadMuted
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = GaplinPalette.Outline,
+                                    selectedBorderColor = DownloadAccent.copy(alpha = .7f)
+                                )
                             )
                         }
                     }
@@ -667,20 +674,41 @@ fun DownloadsScreen(
 }
 
 @Composable
+private fun DownloadSummaryCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    tint: Color
+) {
+    Column(
+        modifier.clip(GaplinCorners.Small)
+            .background(DownloadCard)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Small)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = tint, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .45.sp, maxLines = 1)
+    }
+}
+
+@Composable
 private fun DownloadResultCard(
     item: RemoteMediaResult,
     onOpen: () -> Unit,
     onQuickDownload: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(DownloadCard).clickable(onClick = onOpen).padding(9.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+            .background(DownloadCard)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .clickable(onClick = onOpen).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
             model = item.thumbnailUrl,
             contentDescription = "Capa de " + item.title,
-            modifier = Modifier.width(112.dp).height(70.dp).clip(RoundedCornerShape(10.dp))
+            modifier = Modifier.width(116.dp).height(74.dp).clip(GaplinCorners.Small)
                 .background(DownloadCardRaised),
             contentScale = ContentScale.Crop
         )
