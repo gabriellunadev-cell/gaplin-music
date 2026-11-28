@@ -602,7 +602,7 @@ class MainActivity : ComponentActivity() {
                                         } catch (_: SecurityException) { }
                                         selectedTreeUri = null
                                         getSharedPreferences("gaplin_music", MODE_PRIVATE).edit().remove("media_tree_uri").apply()
-                                        scanLibrary()
+                                        scanLibrary(forceRefresh = true)
                                     }) { Text("Remover pasta selecionada", color = VioletSoft, fontSize = 11.sp) }
                                 }
                                 SearchBox(search) { search = it }
