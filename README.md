@@ -2,19 +2,64 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-## Stack
-- Kotlin
-- Jetpack Compose / Material 3
-- AndroidX Media3 (ExoPlayer)
-- MediaSessionService
+**Versão atual desta branch: 1.4.11 (versionCode 28).**
 
-## Estado
-Base inicial do aplicativo. A compilação e os testes devem ser executados no Ubuntu/Android SDK.
+## Recursos
 
-## Build
+- Player de áudio e vídeo baseado em AndroidX Media3 / ExoPlayer.
+- Reprodução em segundo plano com MediaSessionService.
+- Biblioteca local de música e vídeo, pastas SAF e downloads do Gaplin.
+- Playlists, favoritos, histórico de adição e capas/metadados incorporados.
+- Equalizador e visualizador de espectro.
+- Central de downloads com seleção de qualidade, fila e integração yt-dlp/FFmpeg.
+- Gerenciador de arquivos com filtros, análise SHA-256 de duplicados, cópia e exclusão autorizada pelo Android.
+
+## Tecnologias
+
+- Kotlin, Jetpack Compose e Material 3
+- AndroidX Media3
+- yt-dlp + yt-dlp-ejs + QuickJS-NG
+- FFmpeg / FFprobe / LAME
+- Chaquopy para o runtime Python
+
+## Requisitos de build
+
+- JDK 17
+- Gradle 8.13
+- Android SDK Platform 36 e Build Tools 36.0.0
+- Android NDK 27.2.12479018
+- CMake 3.22.1
+- Python 3.13 no ambiente de build
+
+O projeto ainda não versiona o Gradle Wrapper. No Ubuntu, com o Gradle 8.13 instalado e Android SDK/NDK configurados, execute:
+
 ```bash
-chmod +x gradlew
-./gradlew testDebugUnitTest assembleDebug
+gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Consulte `docs/UBUNTU_BUILD.md` para preparar o ambiente.
+O APK de depuração será gerado em:
+
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para validar também o runtime nativo no emulador Android:
+
+```bash
+gradle --no-daemon :app:connectedDebugAndroidTest
+```
+
+## Build automatizado
+
+O workflow `.github/workflows/android-build.yml` prepara os binários nativos para ARM64 e x86_64, executa os testes Python/Kotlin, compila o APK, verifica as bibliotecas nativas e publica o instalador como artefato do GitHub Actions.
+
+## Notas de armazenamento e downloads
+
+- Arquivos escolhidos via seletor de pastas usam permissões persistentes concedidas pelo Android.
+- Downloads públicos e autorizados são publicados em `Downloads/Gaplin Music` quando suportado.
+- O runtime de downloads é local ao processo; uma interrupção forçada do processo pode interromper uma tarefa em andamento.
+- Baixe somente conteúdo que você possui ou tem autorização para salvar. O aplicativo não remove DRM nem contorna controles de acesso.
+
+## Licenças
+
+Consulte `yt-dlp-runtime/README.md`, `yt-dlp-runtime/THIRD-PARTY-NOTICES.txt` e os arquivos em `yt-dlp-runtime/licenses/` para os componentes de terceiros e seus respectivos termos.
