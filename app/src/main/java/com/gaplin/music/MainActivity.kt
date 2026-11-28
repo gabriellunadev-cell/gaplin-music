@@ -1582,7 +1582,9 @@ private fun VideoArtwork(video: VideoEntry, modifier: Modifier = Modifier) {
 @Composable
 private fun SeriesCard(name: String, episodes: List<VideoEntry>, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(SurfaceDark).clickable(onClick = onClick).padding(13.dp),
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .clickable(onClick = onClick).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         episodes.firstOrNull()?.let { firstEpisode ->
@@ -1605,7 +1607,8 @@ private fun MusicGroupCard(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(SurfaceDark)
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1647,7 +1650,8 @@ private fun PlaylistCard(name: String, count: Int, onClick: () -> Unit) {
 @Composable
 private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(SurfaceDark)
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1673,7 +1677,7 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
         TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("TOCANDO AGORA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
+                Text(if (playing) "TOCANDO AGORA" else "PAUSADO", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
                 if (playing) {
                     Spacer(Modifier.width(5.dp))
                     Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
