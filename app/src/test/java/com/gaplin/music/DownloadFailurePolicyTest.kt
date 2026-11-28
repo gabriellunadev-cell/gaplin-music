@@ -58,6 +58,29 @@ class DownloadFailurePolicyTest {
     }
 
     @Test
+    fun missingBitstreamFilterExplainsThatAnAppUpdateIsRequired() {
+        val message = DownloadFailurePolicy.userMessage(
+            "ERROR: ERROR: Preprocessing: Error opening output files: Bitstream filter not found DownloadError: ERROR: Preprocessing: Error opening output files: Bitstream filter not found",
+            hasOwnSession = false,
+            isYouTube = false
+        )
+        assertTrue(message.contains("filtro necessário"))
+        assertTrue(message.contains("versão atualizada"))
+        assertTrue(!message.contains("DownloadError:"))
+    }
+
+    @Test
+    fun repeatedErrorPrefixesAreCollapsed() {
+        val message = DownloadFailurePolicy.userMessage(
+            "ERROR: ERROR: Something failed",
+            hasOwnSession = false,
+            isYouTube = false
+        )
+        assertTrue(message.startsWith("ERROR: Something failed"))
+        assertTrue(!message.startsWith("ERROR: ERROR:"))
+    }
+
+    @Test
     fun genericForbiddenResponseIdentifiesTheSource() {
         val message = DownloadFailurePolicy.userMessage(
             "HTTP Error 403: Forbidden",
