@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 internal data class DownloadUiTask(
@@ -25,14 +26,14 @@ internal data class DownloadUiTask(
 )
 
 /**
- * WorkManager stores the queue and task state in its own database. A unique appended
- * chain guarantees that only one yt-dlp/FFmpeg request runs at a time.
+ * WorkManager persists execution state. The app keeps the small display metadata
+ * keyed by WorkRequest UUID because WorkInfo intentionally does not expose inputData.
  */
 internal object DownloadExecutionRuntime {
     const val WORK_TAG = "gaplin-download"
     const val UNIQUE_QUEUE = "gaplin-download-queue"
-    private const val CANCELLATION_PREFS = "gaplin_download_queue"
-    private const val KEY_CANCELLED = "cancelled"
+    private const val PREFS = "gaplin_download_queue"
+    private const val TASK_PREFIX = "task_"
 
     private const val KEY_URL = "url"
     private const val KEY_ID = "media_id"
@@ -45,6 +46,7 @@ internal object DownloadExecutionRuntime {
     private const val KEY_AUDIO_FORMAT = "audio_format"
     private const val KEY_THUMBNAIL = "thumbnail"
     private const val KEY_SUBTITLE = "subtitle"
+    private const val KEY_CANCELLED = "cancelled"
 
     fun enqueue(
         context: Context,
@@ -79,28 +81,58 @@ internal object DownloadExecutionRuntime {
             .addTag(WORK_TAG)
             .build()
 
-        WorkManager.getInstance(context.applicationContext)
-            .beginUniqueWork(UNIQUE_QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-            .enqueue()
+        val taskMetadata = JSONObject()
+            .put(KEY_URL, item.url)
+            .put(KEY_ID, item.id)
+            .put(KEY_TITLE, item.title)
+            .put(KEY_AUTHOR, item.author)
+            .put(KEY_DURATION, item.duration)
+            .put(KEY_KIND, item.kind.name)
+            .put(KEY_AUDIO_ONLY, audioOnly)
+            .put(KEY_VIDEO_HEIGHT, videoHeight)
+            .put(KEY_AUDIO_FORMAT, audioFormat)
+            .put(KEY_THUMBNAIL, item.thumbnailUrl)
+            .put(KEY_SUBTITLE, item.subtitle)
+
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val metadataKey = taskKey(request.id.toString())
+        check(prefs.edit().putString(metadataKey, taskMetadata.toString()).commit()) {
+            "Não foi possível salvar os detalhes da tarefa de download."
+        }
+
+        try {
+            WorkManager.getInstance(appContext)
+                .beginUniqueWork(UNIQUE_QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                .enqueue()
+        } catch (error: Exception) {
+            prefs.edit().remove(metadataKey).apply()
+            throw error
+        }
         return request.id
     }
 
     fun toUiTask(info: WorkInfo, context: Context): DownloadUiTask {
-        val data = info.inputData
-        val cancellationRequested = isCancellationRequested(context, info.id.toString())
+        val workId = info.id.toString()
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val data = runCatching {
+            prefs.getString(taskKey(workId), null)?.let(::JSONObject)
+        }.getOrNull()
+
         val kind = runCatching {
-            RemoteMediaKind.valueOf(data.getString(KEY_KIND) ?: RemoteMediaKind.VIDEO.name)
+            RemoteMediaKind.valueOf(data?.optString(KEY_KIND).orEmpty().ifBlank { RemoteMediaKind.VIDEO.name })
         }.getOrDefault(RemoteMediaKind.VIDEO)
         val source = RemoteMediaResult(
-            id = data.getString(KEY_ID).orEmpty(),
-            title = data.getString(KEY_TITLE).orEmpty().ifBlank { "Mídia" },
-            author = data.getString(KEY_AUTHOR).orEmpty(),
-            duration = data.getString(KEY_DURATION).orEmpty(),
-            thumbnailUrl = data.getString(KEY_THUMBNAIL),
-            url = data.getString(KEY_URL).orEmpty(),
+            id = data?.optString(KEY_ID).orEmpty(),
+            title = data?.optString(KEY_TITLE).orEmpty().ifBlank { "Download" },
+            author = data?.optString(KEY_AUTHOR).orEmpty(),
+            duration = data?.optString(KEY_DURATION).orEmpty(),
+            thumbnailUrl = data?.optString(KEY_THUMBNAIL)?.takeIf(String::isNotBlank),
+            url = data?.optString(KEY_URL).orEmpty(),
             kind = kind,
-            subtitle = data.getString(KEY_SUBTITLE).orEmpty()
+            subtitle = data?.optString(KEY_SUBTITLE).orEmpty()
         )
+        val cancellationRequested = isCancellationRequested(context, workId)
         val stage = info.progress.getString(GaplinDownloadWorker.KEY_STAGE)
         val status = when {
             cancellationRequested && (
@@ -119,12 +151,12 @@ internal object DownloadExecutionRuntime {
             else -> "Cancelado"
         }
         return DownloadUiTask(
-            id = info.id.toString(),
+            id = workId,
             title = source.title,
             source = source,
-            audioOnly = data.getBoolean(KEY_AUDIO_ONLY, false),
-            videoHeight = data.getInt(KEY_VIDEO_HEIGHT, 1080),
-            audioFormat = data.getString(KEY_AUDIO_FORMAT).orEmpty().ifBlank { "mp3" },
+            audioOnly = data?.optBoolean(KEY_AUDIO_ONLY, false) ?: false,
+            videoHeight = data?.optInt(KEY_VIDEO_HEIGHT, 1080) ?: 1080,
+            audioFormat = data?.optString(KEY_AUDIO_FORMAT).orEmpty().ifBlank { "mp3" },
             progress = info.progress.getFloat(GaplinDownloadWorker.KEY_PROGRESS, 0f),
             etaSeconds = info.progress.getLong(GaplinDownloadWorker.KEY_ETA, 0L),
             status = status,
@@ -133,24 +165,33 @@ internal object DownloadExecutionRuntime {
     }
 
     fun requestCancel(context: Context, workId: String) {
-        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(cancelKey(workId), true).apply()
     }
 
     fun isCancellationRequested(context: Context, workId: String): Boolean =
-        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(cancelKey(workId), false)
 
     fun clearCancellationRequest(context: Context, workId: String) {
-        context.applicationContext.getSharedPreferences(CANCELLATION_PREFS, Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().remove(cancelKey(workId)).apply()
     }
 
-    private fun cancelKey(workId: String): String = "cancel_" + workId
-
-    fun clearFinishedHistory(context: Context) {
+    fun clearFinishedHistory(context: Context, workIds: List<String>) {
+        val editor = context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+        workIds.forEach { id ->
+            editor.remove(taskKey(id))
+            editor.remove(cancelKey(id))
+        }
+        editor.apply()
         WorkManager.getInstance(context.applicationContext).pruneWork()
     }
+
+    private fun taskKey(workId: String): String = TASK_PREFIX + workId
+    private fun cancelKey(workId: String): String = "cancel_" + workId
 }
 
 /** Shares the Python/FFmpeg runtime so navigating between Compose destinations never reinitializes it. */
