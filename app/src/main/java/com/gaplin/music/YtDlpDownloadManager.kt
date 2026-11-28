@@ -491,14 +491,27 @@ class YtDlpDownloadManager(context: Context) {
                 }
             }
 
+            val execution = YtDlp.executeDebug(request, logCallback, callback)
+            activeExecution = execution
             val response = try {
-                YtDlp.executeDebug(request, logCallback, callback).get()
+                execution.get()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+                execution.cancel(true)
+                throw CancellationException("Download cancelado.")
             } catch (error: ExecutionException) {
                 val cause = error.cause ?: error
+                if (cause is InterruptedException || execution.isCancelled) {
+                    throw CancellationException("Download cancelado.")
+                }
                 throw IllegalStateException(
                     buildDownloadError(cause.message, diagnostics),
                     cause
                 )
+            } finally {
+                if (activeExecution === execution) activeExecution = null
             }
 
             if (!response.isSuccess) {
