@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            fun scanLibrary() {
+            fun scanLibrary(forceRefresh: Boolean = false) {
                 if (scanInProgress) return
                 scope.launch {
                     scanInProgress = true
@@ -195,7 +195,8 @@ class MainActivity : ComponentActivity() {
                         val snapshot = libraryRepository.scan(
                             includeAudio = audioPermission,
                             includeVideo = videoPermission,
-                            selectedTreeUri = treeUri
+                            selectedTreeUri = treeUri,
+                            forceRefresh = forceRefresh
                         )
                         catalog = snapshot
                         favoriteUris = loadFavorites()
@@ -407,7 +408,7 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxSize().padding(insets)
                             .padding(horizontal = 18.dp)
                     ) {
-                        TopBrand(onRefresh = ::scanLibrary)
+                        TopBrand(onRefresh = { scanLibrary(forceRefresh = true) })
                         Column(Modifier.weight(1f).fillMaxWidth()) {
                             when (activeTab) {
                             AppTab.HOME -> HomeScreen(
@@ -420,7 +421,7 @@ class MainActivity : ComponentActivity() {
                                 onFiles = { activeTab = AppTab.FILES },
                                 onPlayAudio = { playAudio(it, catalog.audio) },
                                 onPlayVideo = ::playVideo,
-                                onRefresh = ::scanLibrary
+                                onRefresh = { scanLibrary(forceRefresh = true) }
                             )
                             AppTab.MUSIC -> {
                                 ScreenHeading("Músicas", "${catalog.audio.size} faixas na sua biblioteca")
@@ -649,7 +650,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                             AppTab.DOWNLOADS -> DownloadsScreen(
-                                onLibraryRefresh = ::scanLibrary,
+                                onLibraryRefresh = { scanLibrary(forceRefresh = true) },
                                 onPlayDownloaded = { media ->
                                     if (media.audioOnly) {
                                         scope.launch {
