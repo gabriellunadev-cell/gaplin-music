@@ -418,9 +418,15 @@ class YtDlpDownloadManager(context: Context) {
         }
 
         initialize()
+        if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
+            throw CancellationException("Download cancelado.")
+        }
         onStage("Validando disponibilidade")
         val safeAudioFormat = DownloadFormatPolicy.validateAudioFormat(audioFormat)
         validateMedia(item, audioOnly, videoHeight)
+        if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
+            throw CancellationException("Download cancelado.")
+        }
         onStage("Iniciando transferência")
 
         val jobDirectory = File(
