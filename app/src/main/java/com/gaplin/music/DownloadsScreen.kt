@@ -922,7 +922,7 @@ private fun DownloadTaskCard(
                 ) {
                     Icon(Icons.Default.Refresh, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(if (task.progress > 0f) "Retomar download" else "Tentar novamente", fontSize = 11.sp)
+                    Text(if (task.status == "Pausado" || task.progress > 0f) "Retomar download" else "Tentar novamente", fontSize = 11.sp)
                 }
             }
     }
