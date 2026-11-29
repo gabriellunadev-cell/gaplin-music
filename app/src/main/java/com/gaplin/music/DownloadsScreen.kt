@@ -543,6 +543,8 @@ fun DownloadsScreen(
                                 onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
                                 onCancel = {
                                     DownloadExecutionRuntime.requestCancel(context, task.id)
+                                    runCatching { java.util.UUID.fromString(task.id) }
+                                        .onSuccess { workManager.cancelWorkById(it) }
                                     if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
                                         manager.cancelCurrentDownload()
                                     }
@@ -902,7 +904,7 @@ private fun DownloadTaskCard(
                 modifier = Modifier.align(Alignment.End),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
             ) {
-                Text("Cancelar download", color = DownloadPink, fontSize = 11.sp)
+                Text("Pausar download • manter progresso", color = DownloadPink, fontSize = 11.sp)
             }
         }
         if (task.error != null) {
@@ -917,7 +919,7 @@ private fun DownloadTaskCard(
                 ) {
                     Icon(Icons.Default.Refresh, null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text("Tentar novamente", fontSize = 11.sp)
+                    Text(if (task.progress > 0f) "Retomar download" else "Tentar novamente", fontSize = 11.sp)
                 }
             }
     }
