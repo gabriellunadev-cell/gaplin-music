@@ -23,6 +23,13 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.Future
 import java.util.concurrent.CancellationException
 
+data class RemotePlaybackStream(
+    val url: String,
+    val mimeType: String?,
+    val headers: Map<String, String>,
+    val title: String
+)
+
 data class DownloadedMedia(
     val uri: Uri,
     val title: String,
@@ -63,6 +70,50 @@ class YtDlpDownloadManager(context: Context) {
 
     fun cancelCurrentDownload() {
         activeExecution?.cancel(true)
+    }
+
+    suspend fun resolvePreviewStream(item: RemoteMediaResult): RemotePlaybackStream = withContext(Dispatchers.IO) {
+        check(initialized) { "O motor de mídia ainda não terminou a inicialização." }
+        require(item.kind != RemoteMediaKind.CHANNEL && item.kind != RemoteMediaKind.PLAYLIST) {
+            "Abra um vídeo individual para reproduzir a prévia."
+        }
+
+        val flags = mutableListOf(
+            "--retries", "2",
+            "--extractor-retries", "2"
+        )
+        if (isYouTubeUrl(item.url) && hasYoutubeCookies()) {
+            flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
+        }
+
+        val result = try {
+            org.json.JSONObject(YtDlp.resolveStream(item.url, flags.toTypedArray()))
+        } catch (error: Exception) {
+            val detail = error.cause?.message ?: error.message ?: "A fonte não liberou um fluxo de vídeo."
+            throw IllegalStateException(detail.lineSequence().lastOrNull()?.take(240) ?: detail, error)
+        }
+
+        val streamUrl = result.optString("url")
+        require(streamUrl.startsWith("https://") || streamUrl.startsWith("http://")) {
+            "A fonte não retornou um endereço de vídeo válido."
+        }
+        val headerJson = result.optJSONObject("headers")
+        val headers = buildMap {
+            if (headerJson != null) {
+                val keys = headerJson.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val value = headerJson.optString(key)
+                    if (key.isNotBlank() && value.isNotBlank()) put(key, value)
+                }
+            }
+        }
+        RemotePlaybackStream(
+            url = streamUrl,
+            mimeType = result.optString("mime_type").takeIf { it.isNotBlank() },
+            headers = headers,
+            title = result.optString("title").ifBlank { item.title }
+        )
     }
 
     fun engineVersion(): String = runCatching {
