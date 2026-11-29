@@ -168,9 +168,9 @@ class YtDlpDownloadManager(context: Context) {
     }
 
     /**
-     * Removes only old per-download working directories. A fresh directory is created
-     * for every transfer, so stale partial files can never be mistaken for a completed
-     * download after the application or operating system terminates unexpectedly.
+     * Removes only old resumable transfer workspaces. Each workspace is keyed by URL
+     * and output settings, so recent partial downloads remain available to WorkManager
+     * retries and explicit user resumes after an app or OS interruption.
      */
     private fun cleanupStaleTempDownloads() {
         val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
@@ -569,10 +569,6 @@ class YtDlpDownloadManager(context: Context) {
             // Only remove resumable fragments after every output has been published.
             jobDirectory.deleteRecursively()
             publishedFiles
-        } catch (error: Exception) {
-            // Keep yt-dlp .part and fragment state for a later retry. Stale workspaces
-            // are bounded by cleanupStaleTempDownloads(), which removes entries >24h.
-            throw error
         }
     }
 
