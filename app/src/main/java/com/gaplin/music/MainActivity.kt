@@ -335,7 +335,7 @@ class MainActivity : ComponentActivity() {
                 player.play()
             }
 
-            fun playVideo(video: VideoEntry) {
+            fun playVideo(video: VideoEntry, sourceQueue: List<VideoEntry> = listOf(video)) {
                 if (!playerReady) {
                     playbackError = "O mecanismo de reprodução ainda está iniciando."
                     return
@@ -354,10 +354,13 @@ class MainActivity : ComponentActivity() {
                     .setMediaId(video.uri.toString())
                     .setUri(video.uri)
                 video.mimeType?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setMimeType)
-                val item = mediaItemBuilder
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(video.title).build())
-                    .build()
-                player.setMediaItem(item)
+                val items = sourceQueue.ifEmpty { listOf(video) }.map { entry ->
+                    val builder = MediaItem.Builder().setMediaId(entry.uri.toString()).setUri(entry.uri)
+                    entry.mimeType?.takeIf { it.isNotBlank() }?.let(builder::setMimeType)
+                    builder.setMediaMetadata(MediaMetadata.Builder().setTitle(entry.title).build()).build()
+                }
+                val startIndex = sourceQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
+                player.setMediaItems(items, startIndex, 0L)
                 player.prepare()
                 player.play()
             }
@@ -780,6 +783,16 @@ class MainActivity : ComponentActivity() {
                                         Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Selecionar / excluir", fontSize = 11.sp)
+                                    }
+                                }
+                                if (catalog.videoPlaylists.isNotEmpty() && selectedSeries == null) {
+                                    Text("PLAYLISTS DE VÍDEO", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(catalog.videoPlaylists, key = { "video-playlist:${it.id}" }) { playlist ->
+                                            PlaylistCard(playlist.name, playlist.videos.size, "vídeos") {
+                                                playlist.videos.firstOrNull()?.let { playVideo(it, playlist.videos) }
+                                            }
+                                        }
                                     }
                                 }
                                 SearchBox(search) { search = it }
@@ -1663,7 +1676,7 @@ private fun MusicGroupCard(
 }
 
 @Composable
-private fun PlaylistCard(name: String, count: Int, onClick: () -> Unit) {
+private fun PlaylistCard(name: String, count: Int, countLabel: String = "músicas", onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
             .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
@@ -1678,7 +1691,7 @@ private fun PlaylistCard(name: String, count: Int, onClick: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text("$count músicas", color = TextMuted, fontSize = 11.sp)
+            Text("$count $countLabel", color = TextMuted, fontSize = 11.sp)
         }
         Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
     }
