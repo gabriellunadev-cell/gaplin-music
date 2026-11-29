@@ -493,6 +493,11 @@ fun DownloadsScreen(
                                 item = item,
                                 onOpen = { selectedResult = item },
                                 onPreview = { previewItem = item },
+                                onQuickAudio = {
+                                    if (item.kind != RemoteMediaKind.CHANNEL) {
+                                        pendingDownloadChoice = PendingDownloadChoice(item, true)
+                                    } else selectedResult = item
+                                },
                                 onQuickDownload = {
                                     if (item.kind != RemoteMediaKind.CHANNEL) {
                                         pendingDownloadChoice = PendingDownloadChoice(item, false)
@@ -621,10 +626,12 @@ fun DownloadsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (choice.audioOnly) {
-                        Text("Escolha o formato de saída. O MP3 será convertido pelo FFmpeg integrado.", fontSize = 11.sp)
+                        Text("ÁUDIO • escolha o formato", color = DownloadAccent, fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                        Text("O áudio será extraído e salvo na sua biblioteca. O MP3 é convertido pelo FFmpeg integrado.", fontSize = 11.sp)
                         listOf(
-                            "mp3" to "MP3 • melhor qualidade (V0)",
-                            "m4a" to "MP4 / M4A • AAC"
+                            "mp3" to "MP3 • alta qualidade V0",
+                            "m4a" to "M4A • áudio AAC original"
                         ).forEach { (format, label) ->
                             Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -642,10 +649,10 @@ fun DownloadsScreen(
                             }
                         }
                     } else {
-                        Text(
-                            "O limite escolhido será respeitado. Se a fonte não tiver essa resolução, será usada a melhor disponível abaixo dela.",
-                            fontSize = 11.sp
-                        )
+                        Text("VÍDEO • escolha a resolução máxima", color = DownloadAccent, fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
+                        Text("O Gaplin seleciona a melhor qualidade disponível até o limite escolhido. A resolução real depende da fonte.",
+                            fontSize = 11.sp)
                         listOf(
                             2160 to "4K • até 2160p",
                             1080 to "Full HD • até 1080p",
@@ -718,6 +725,7 @@ private fun DownloadResultCard(
     item: RemoteMediaResult,
     onOpen: () -> Unit,
     onPreview: () -> Unit,
+    onQuickAudio: () -> Unit,
     onQuickDownload: () -> Unit
 ) {
     val kindLabel = when (item.kind) {
@@ -798,6 +806,16 @@ private fun DownloadResultCard(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (item.kind != RemoteMediaKind.CHANNEL) {
+                FilledTonalIconButton(
+                    onClick = onQuickAudio,
+                    modifier = Modifier.size(34.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = DownloadAccentDeep.copy(alpha = .22f),
+                        contentColor = DownloadAccent
+                    )
+                ) {
+                    Icon(Icons.Default.Headphones, "Baixar áudio MP3", modifier = Modifier.size(18.dp))
+                }
                 FilledTonalIconButton(
                     onClick = onPreview,
                     modifier = Modifier.size(36.dp),
