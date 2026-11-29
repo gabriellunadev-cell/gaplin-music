@@ -719,8 +719,16 @@ class MainActivity : ComponentActivity() {
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
                                         if (folderAudio.isNotEmpty()) item { Text("MÚSICAS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderAudio, key = { it.uri.toString() }) { track ->
-                                            AudioRow(track, currentAudio, track.uri.toString() in favoriteUris,
-                                                { playAudio(track, folderAudio) }, { toggleFavorite(track) })
+                                            AudioRow(
+                                                track = track,
+                                                current = currentAudio,
+                                                favorite = track.uri.toString() in favoriteUris,
+                                                selected = track.uri.toString() in selectedContentUris,
+                                                onPlay = { if (selectedContentUris.isEmpty()) playAudio(track, folderAudio) else toggleContentSelection(track.uri.toString()) },
+                                                onFavorite = { toggleFavorite(track) },
+                                                onLongPress = { toggleContentSelection(track.uri.toString()) },
+                                                onSelect = { toggleContentSelection(track.uri.toString()) }
+                                            )
                                         }
                                         if (folderVideos.isNotEmpty()) item { Text("VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderVideos, key = { it.uri.toString() }) { video ->
@@ -838,7 +846,7 @@ class MainActivity : ComponentActivity() {
                                         if (movieItems.isNotEmpty()) {
                                             item { Text("FILMES E VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                             items(movieItems, key = { "movie:${it.uri}" }) { video ->
-                                                VideoRow(video, { playVideo(video) })
+                                                VideoRow(video, onPlay = { playVideo(video) })
                                             }
                                         }
                                         if (grouped.isNotEmpty()) {
@@ -1383,7 +1391,16 @@ private fun HomeScreen(
             }
         }
         items(catalog.audio.take(5), key = { "home:${it.uri}" }) { track ->
-            AudioRow(track, currentAudio, false, { onPlayAudio(track) }, null)
+            AudioRow(
+                track = track,
+                current = currentAudio,
+                favorite = false,
+                selected = false,
+                onPlay = { onPlayAudio(track) },
+                onFavorite = null,
+                onLongPress = {},
+                onSelect = {}
+            )
         }
         items(catalog.videos.take(3), key = { "home-video:${it.uri}" }) { video ->
             VideoRow(video) { onPlayVideo(video) }
