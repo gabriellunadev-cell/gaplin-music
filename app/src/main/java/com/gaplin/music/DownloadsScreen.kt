@@ -558,6 +558,10 @@ fun DownloadsScreen(
                         tasks.forEach { task ->
                             DownloadTaskCard(
                                 task = task,
+                                onPlay = downloaded.firstOrNull { file ->
+                                    file.title.contains(task.title, ignoreCase = true) ||
+                                        task.title.contains(file.title, ignoreCase = true)
+                                }?.let { file -> { onPlayDownloaded(file) } },
                                 onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
                                 onCancel = {
                                     DownloadExecutionRuntime.requestCancel(context, task.id)
@@ -1085,6 +1089,7 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
 @Composable
 private fun DownloadTaskCard(
     task: DownloadUiTask,
+    onPlay: (() -> Unit)?,
     onRetry: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -1120,6 +1125,16 @@ private fun DownloadTaskCard(
                     color = DownloadMuted,
                     fontSize = 10.sp
                 )
+            }
+            if (task.status == "Concluído" && onPlay != null) {
+                IconButton(onClick = onPlay, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        "Reproduzir conteúdo baixado",
+                        tint = DownloadGreen,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
             Text(
                 task.status,
