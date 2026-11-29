@@ -45,7 +45,8 @@ internal class MediaLibraryRepository(context: Context) {
 
         val snapshot = if (selected === indexed) indexed else MediaSnapshot(
             audio = (indexed.audio + selected.audio).distinctBy { it.uri.toString() },
-            videos = (indexed.videos + selected.videos).distinctBy { it.uri.toString() }
+            videos = (indexed.videos + selected.videos).distinctBy { it.uri.toString() },
+            playlists = (indexed.playlists + selected.playlists).distinctBy { it.id }
         )
         cachedSnapshot = snapshot
         cachedKey = key

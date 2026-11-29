@@ -11,6 +11,7 @@ import android.webkit.MimeTypeMap
 import android.util.LruCache
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
+import java.util.Locale
 
 data class AudioTrack(
     val title: String,
@@ -64,9 +65,12 @@ private object MediaDurationCache {
     @Synchronized fun put(key: String, value: Long) { cache.put(key, value) }
 }
 
+data class DevicePlaylist(val id: String, val name: String, val tracks: List<AudioTrack>, val sourceLabel: String)
+
 data class MediaSnapshot(
     val audio: List<AudioTrack>,
-    val videos: List<VideoEntry>
+    val videos: List<VideoEntry>,
+    val playlists: List<DevicePlaylist> = emptyList()
 ) {
     val folders: List<String>
         get() = (audio.map { it.folderPath } + videos.map { it.folderPath })
@@ -83,17 +87,74 @@ object MediaCatalog {
         includeAudio: Boolean = true,
         includeVideo: Boolean = true
     ): MediaSnapshot {
-        return MediaSnapshot(
-            audio = (
-                (if (includeAudio) scanAudio(context) else emptyList()) +
-                    scanGaplinDownloadsAudio(context)
-            ).distinctBy { "${it.uri.authority}:${it.uri.lastPathSegment}" }
-                .sortedWith(compareByDescending<AudioTrack> { it.dateAddedEpochSeconds }.thenBy { it.title.lowercase() }),
-            videos = (
-                (if (includeVideo) scanVideos(context) else emptyList()) +
-                    scanGaplinDownloadsVideos(context)
-            ).distinctBy { "${it.folderPath.lowercase()}|${it.title.lowercase()}|${it.mimeType.orEmpty().lowercase()}" }
-        )
+        val audio = ((if (includeAudio) scanAudio(context) else emptyList()) + scanGaplinDownloadsAudio(context))
+            .distinctBy { "${it.uri.authority}:${it.uri.lastPathSegment}" }
+            .sortedWith(compareByDescending<AudioTrack> { it.dateAddedEpochSeconds }.thenBy { it.title.lowercase() })
+        val videos = ((if (includeVideo) scanVideos(context) else emptyList()) + scanGaplinDownloadsVideos(context))
+            .distinctBy { "${it.folderPath.lowercase()}|${it.title.lowercase()}|${it.mimeType.orEmpty().lowercase()}" }
+        return MediaSnapshot(audio, videos, scanMediaStorePlaylists(context, audio))
+    }
+
+    private fun scanMediaStorePlaylists(context: Context, audio: List<AudioTrack>): List<DevicePlaylist> {
+        val result = mutableListOf<DevicePlaylist>()
+        runCatching {
+            context.contentResolver.query(MediaStore.Audio.Playlists.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Playlists._ID, MediaStore.Audio.Playlists.NAME), null, null,
+                "${MediaStore.Audio.Playlists.NAME} COLLATE NOCASE ASC")?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Playlists._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Playlists.NAME)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val name = cursor.getString(nameCol)?.takeIf(String::isNotBlank) ?: "Playlist"
+                    val members = mutableListOf<AudioTrack>()
+                    val membersUri = MediaStore.Audio.Playlists.Members.getContentUri("external", id)
+                    context.contentResolver.query(membersUri, arrayOf(MediaStore.Audio.Playlists.Members.AUDIO_ID),
+                        null, null, MediaStore.Audio.Playlists.Members.PLAY_ORDER)?.use { memberCursor ->
+                        val audioIdCol = memberCursor.getColumnIndexOrThrow(MediaStore.Audio.Playlists.Members.AUDIO_ID)
+                        while (memberCursor.moveToNext()) {
+                            val audioId = memberCursor.getLong(audioIdCol).toString()
+                            audio.firstOrNull { it.uri.lastPathSegment == audioId }?.let(members::add)
+                        }
+                    }
+                    if (members.isNotEmpty()) result += DevicePlaylist("mediastore:$id", name, members, "Neste dispositivo")
+                }
+            }
+        }
+        return result
+    }
+
+    private data class PendingPlaylist(val id: String, val name: String, val uri: Uri, val parent: String, val entries: List<String>)
+
+    private fun readPlaylistEntries(context: Context, uri: Uri, ext: String): List<String> {
+        val content = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+        }.getOrNull().orEmpty()
+        return when (ext.lowercase(Locale.ROOT)) {
+            "m3u", "m3u8" -> content.lineSequence().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+            "pls" -> content.lineSequence().mapNotNull { Regex("(?i)^File\\d+\\s*=\\s*(.+)$").find(it.trim())?.groupValues?.get(1)?.trim() }.toList()
+            "wpl" -> Regex("(?is)<media\\b[^>]*\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']").findAll(content).map { it.groupValues[1].trim() }.toList()
+            else -> emptyList()
+        }
+    }
+
+    private fun resolvePlaylistTracks(entries: List<String>, parent: String, audio: List<AudioTrack>): List<AudioTrack> {
+        val result = mutableListOf<AudioTrack>()
+        entries.forEach { raw ->
+            val entry = raw.trim().replace('\\', '/')
+            if (entry.startsWith("http://", true) || entry.startsWith("https://", true)) return@forEach
+            val decoded = runCatching { java.net.URLDecoder.decode(entry, Charsets.UTF_8.name()) }.getOrDefault(entry)
+            val path = if (decoded.startsWith("file:", true)) Uri.parse(decoded).path.orEmpty() else decoded
+            val base = path.substringAfterLast('/').substringBeforeLast('.').lowercase(Locale.ROOT)
+            val normalized = path.trimStart('/').lowercase(Locale.ROOT)
+            val match = audio.firstOrNull { track ->
+                val trackPath = track.uri.path.orEmpty().trimStart('/').lowercase(Locale.ROOT)
+                val folder = track.folderPath.removePrefix("SAF: ").trim('/').lowercase(Locale.ROOT)
+                track.uri.toString().equals(decoded, true) || trackPath == normalized ||
+                    (track.title.equals(base, true) && (folder.isBlank() || normalized.contains(folder) || parent.lowercase(Locale.ROOT).contains(folder)))
+            }
+            if (match != null && result.none { it.uri == match.uri }) result += match
+        }
+        return result
     }
 
     @Suppress("DEPRECATION")
@@ -505,8 +566,32 @@ object MediaCatalog {
                 }
             }
         }
-        visit(root, 0, root.name?.takeIf(String::isNotBlank) ?: "Pasta selecionada")
-        return MediaSnapshot(audio, videos)
+        val rootName = root.name?.takeIf(String::isNotBlank) ?: "Pasta selecionada"
+        val pending = mutableListOf<PendingPlaylist>()
+        fun collect(directory: DocumentFile, depth: Int, parent: String) {
+            if (depth > 12 || !directory.isDirectory) return
+            runCatching { directory.listFiles() }.getOrDefault(emptyArray()).forEach { file ->
+                if (file.isDirectory) {
+                    val name = file.name ?: return@forEach
+                    collect(file, depth + 1, listOf(parent, name).filter(String::isNotBlank).joinToString("/"))
+                } else {
+                    val name = file.name ?: return@forEach
+                    val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                    if (ext in setOf("m3u", "m3u8", "pls", "wpl")) {
+                        val entries = readPlaylistEntries(context, file.uri, ext)
+                        if (entries.isNotEmpty()) pending += PendingPlaylist(file.uri.toString(), name.substringBeforeLast('.'), file.uri, parent, entries)
+                    }
+                }
+            }
+        }
+        visit(root, 0, rootName)
+        collect(root, 0, rootName)
+        val playlists = pending.mapNotNull { p ->
+            resolvePlaylistTracks(p.entries, p.parent, audio).takeIf { it.isNotEmpty() }?.let {
+                DevicePlaylist(p.id, p.name, it, p.uri.toString())
+            }
+        }
+        return MediaSnapshot(audio, videos, playlists)
     }
 
     private fun readEmbeddedAudioMetadata(

@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
             var selectedMusicGroup by remember { mutableStateOf<String?>(null) }
             var playlists by remember { mutableStateOf(loadPlaylists()) }
             var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
+            var selectedDevicePlaylistId by remember { mutableStateOf<String?>(null) }
             var showCreatePlaylist by remember { mutableStateOf(false) }
             var newPlaylistName by remember { mutableStateOf("") }
             var showPlaylistPicker by remember { mutableStateOf(false) }
@@ -412,6 +413,7 @@ class MainActivity : ComponentActivity() {
                                         selectedSeries = null
                                         selectedMusicGroup = null
                                         selectedPlaylistId = null
+                                        selectedDevicePlaylistId = null
                                         search = ""
                                     },
                                     icon = {
@@ -556,8 +558,18 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     "Playlists" -> {
+                                        val selectedDevicePlaylist = catalog.playlists.firstOrNull { it.id == selectedDevicePlaylistId }
                                         val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
-                                        if (selectedPlaylist != null) {
+                                        if (selectedDevicePlaylist != null) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = { selectedDevicePlaylistId = null }) { Icon(Icons.Default.ArrowBack, null, tint = VioletSoft) }
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(selectedDevicePlaylist.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                                    Text("${selectedDevicePlaylist.tracks.size} faixas • ${selectedDevicePlaylist.sourceLabel}", color = TextMuted, fontSize = 11.sp)
+                                                }
+                                            }
+                                            AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite)
+                                        } else if (selectedPlaylist != null) {
                                             val tracks = selectedPlaylist.trackUris.mapNotNull { uri ->
                                                 catalog.audio.firstOrNull { it.uri.toString() == uri }
                                             }
@@ -579,13 +591,24 @@ class MainActivity : ComponentActivity() {
                                                     Text("Criar")
                                                 }
                                             }
-                                            if (playlists.isEmpty()) {
-                                                EmptyPanel(Icons.Default.QueueMusic, "Monte suas playlists", "Crie coleções locais com suas músicas favoritas.")
-                                            } else {
+                                            val devicePlaylists = catalog.playlists
+                                            if (devicePlaylists.isNotEmpty()) {
+                                                Text("Encontradas automaticamente", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                LazyColumn(modifier = Modifier.heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    items(devicePlaylists, key = { it.id }) { item ->
+                                                        PlaylistCard(item.name, item.tracks.size) { selectedDevicePlaylistId = item.id }
+                                                    }
+                                                }
+                                            }
+                                            Text("Criadas no Gaplin", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            if (playlists.isEmpty() && devicePlaylists.isEmpty()) {
+                                                EmptyPanel(Icons.Default.QueueMusic, "Nenhuma playlist encontrada", "O Gaplin procura M3U, M3U8, PLS e WPL nas pastas autorizadas e nas playlists indexadas pelo Android.")
+                                            }
+                                            if (playlists.isNotEmpty()) {
                                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-                                                    items(playlists, key = { it.id }) { playlist ->
-                                                        val count = playlist.trackUris.count { uri -> catalog.audio.any { it.uri.toString() == uri } }
-                                                        PlaylistCard(playlist.name, count) { selectedPlaylistId = playlist.id }
+                                                    items(playlists, key = { it.id }) { item ->
+                                                        val count = item.trackUris.count { uri -> catalog.audio.any { it.uri.toString() == uri } }
+                                                        PlaylistCard(item.name, count) { selectedPlaylistId = item.id }
                                                     }
                                                 }
                                             }
