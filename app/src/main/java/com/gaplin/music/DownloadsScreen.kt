@@ -1006,7 +1006,11 @@ private fun DownloadDetail(
 }
 
 @Composable
+@Composable
 private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Unit) {
+    var previewError by remember(item) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(item) { mutableIntStateOf(0) }
+
     val videoId = remember(item) {
         val uri = android.net.Uri.parse(item.url)
         val host = uri.host.orEmpty().lowercase()
@@ -1021,53 +1025,112 @@ private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Uni
         }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,}")) }
     }
     val embedUrl = remember(item, videoId) {
+        val appOrigin = "https://com.gaplin.music"
         when (item.kind) {
             RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" +
                 android.net.Uri.encode(android.net.Uri.parse(item.url).getQueryParameter("list") ?: item.id) +
-                "&autoplay=1&playsinline=1&rel=0"
+                "&autoplay=1&playsinline=1&rel=0&origin=" + android.net.Uri.encode(appOrigin)
             RemoteMediaKind.VIDEO -> videoId?.let {
-                "https://www.youtube.com/embed/$it?autoplay=1&playsinline=1&rel=0&enablejsapi=1"
+                "https://www.youtube.com/embed/$it?autoplay=1&playsinline=1&rel=0&origin=" +
+                    android.net.Uri.encode(appOrigin)
             } ?: item.url
             RemoteMediaKind.CHANNEL -> ""
         }
     }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        AndroidView(
-            factory = { webContext ->
-                WebView(webContext).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.allowContentAccess = true
-                    settings.userAgentString = settings.userAgentString + " GaplinMusic/1.4.36"
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
-                            return request?.url?.host?.let { host ->
-                                host !in setOf("www.youtube.com", "m.youtube.com", "youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "googlevideo.com", "ytimg.com", "www.google.com")
-                            } ?: false
+        key(reloadKey) {
+            AndroidView(
+                factory = { webContext ->
+                    WebView(webContext).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.allowContentAccess = true
+                        settings.loadsImagesAutomatically = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
+                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                                val text = message.message()
+                                if (text.contains("153") || text.contains("101") || text.contains("150")) {
+                                    previewError = "O YouTube recusou a reprodução incorporada (código \${text.filter { it.isDigit() }.take(3)})."
+                                }
+                                return true
+                            }
                         }
+                        webViewClient = object : WebViewClient() {
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                                error: android.webkit.WebResourceError?
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    previewError = "Não foi possível carregar o player. Verifique sua conexão e tente novamente."
+                                }
+                            }
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                                response: android.webkit.WebResourceResponse?
+                            ) {
+                                if (request?.isForMainFrame == true && (response?.statusCode ?: 200) >= 400) {
+                                    previewError = "O servidor do vídeo respondeu com erro HTTP \${response?.statusCode ?: ""}."
+                                }
+                            }
+                        }
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        val html = """
+                            <!doctype html><html><head>
+                            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                            <meta name="referrer" content="strict-origin-when-cross-origin">
+                            <style>
+                              html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                              iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+                            </style></head><body>
+                            <iframe src="$embedUrl" title="Gaplin Music video player"
+                              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                            </body></html>
+                        """.trimIndent()
+                        // YouTube requires the Android app's registered package ID as the
+                        // HTTPS Referer in WebView integrations, not youtube.com itself.
+                        loadDataWithBaseURL(
+                            "https://com.gaplin.music/",
+                            html,
+                            "text/html",
+                            "UTF-8",
+                            null
+                        )
                     }
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    val html = """
-                        <!doctype html><html><head>
-                        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                        <meta name="referrer" content="origin">
-                        <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-                        iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
-                        </head><body><iframe src="$embedUrl" title="Gaplin player"
-                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                        referrerpolicy="origin" allowfullscreen></iframe></body></html>
-                    """.trimIndent()
-                    loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                },
+                update = { },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (previewError != null) {
+            Column(
+                Modifier.align(Alignment.Center).fillMaxWidth()
+                    .background(Color(0xEE101827), RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(previewError!!, color = Color.White, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { previewError = null; reloadKey++ }) {
+                        Text("Tentar novamente", color = DownloadAccent)
+                    }
+                    TextButton(onClick = { previewError = null }) {
+                        Text("Fechar aviso", color = DownloadMuted)
+                    }
                 }
-            },
-            update = { },
-            modifier = Modifier.fillMaxSize()
-        )
+            }
+        }
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
