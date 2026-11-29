@@ -9,7 +9,8 @@ on:
       - fix/premium-player-3d-ui-20261029
       - release/1.4.11-refinement
       - release/1.4.12-comprehensive
-      - release/1.4.13-visual-refresh\n      - release/1.4.14-downloads-tv
+      - release/1.4.13-visual-refresh
+      - release/1.4.14-downloads-tv
   pull_request:
     branches:
       - main
