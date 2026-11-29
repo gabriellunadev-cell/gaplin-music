@@ -11,6 +11,7 @@ on:
       - release/1.4.12-comprehensive
       - release/1.4.13-visual-refresh
       - release/1.4.14-downloads-tv
+      - release/1.4.15-downloads-tv
   pull_request:
     branches:
       - main
