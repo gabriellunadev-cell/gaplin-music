@@ -25,6 +25,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -170,6 +171,7 @@ class MainActivity : ComponentActivity() {
             var playlists by remember { mutableStateOf(loadPlaylists()) }
             var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
             var selectedDevicePlaylistId by remember { mutableStateOf<String?>(null) }
+            var selectedContentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
             var showCreatePlaylist by remember { mutableStateOf(false) }
             var newPlaylistName by remember { mutableStateOf("") }
             var showPlaylistPicker by remember { mutableStateOf(false) }
@@ -259,6 +261,10 @@ class MainActivity : ComponentActivity() {
                 }
                 player.addListener(listener)
                 onDispose { player.removeListener(listener) }
+            }
+
+            fun toggleContentSelection(uri: String) {
+                selectedContentUris = if (uri in selectedContentUris) selectedContentUris - uri else selectedContentUris + uri
             }
 
             fun persistPlaylists(updated: List<LocalPlaylist>) {
@@ -536,6 +542,8 @@ class MainActivity : ComponentActivity() {
                                     "Músicas" -> AudioList(
                                         filtered, currentAudio, favoriteUris,
                                         { playAudio(it, filtered) }, ::toggleFavorite,
+                                        selectedUris = selectedContentUris,
+                                        onToggleSelection = ::toggleContentSelection,
                                         onRequestPermission = {
                                             if (audioPermission) folderPicker.launch(selectedTreeUri)
                                             else requestMissingPermissions()
@@ -556,7 +564,9 @@ class MainActivity : ComponentActivity() {
                                                 currentAudio,
                                                 favoriteUris,
                                                 { playAudio(it, recentlyAdded) },
-                                                ::toggleFavorite
+                                                ::toggleFavorite,
+                                                selectedUris = selectedContentUris,
+                                                onToggleSelection = ::toggleContentSelection
                                             )
                                         }
                                     }
@@ -571,7 +581,7 @@ class MainActivity : ComponentActivity() {
                                                     Text("${selectedDevicePlaylist.tracks.size} faixas • ${selectedDevicePlaylist.sourceLabel}", color = TextMuted, fontSize = 11.sp)
                                                 }
                                             }
-                                            AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite)
+                                            AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                                         } else if (selectedPlaylist != null) {
                                             val tracks = selectedPlaylist.trackUris.mapNotNull { uri ->
                                                 catalog.audio.firstOrNull { it.uri.toString() == uri }
@@ -585,7 +595,7 @@ class MainActivity : ComponentActivity() {
                                                     Text("${tracks.size} faixas", color = TextMuted, fontSize = 11.sp)
                                                 }
                                             }
-                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite)
+                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                                         } else {
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("Suas playlists", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -655,7 +665,7 @@ class MainActivity : ComponentActivity() {
                                 if (favorites.isEmpty()) EmptyPanel(
                                     Icons.Default.FavoriteBorder, "Seus favoritos começam aqui",
                                     "Use o coração ao lado de uma música para guardá-la nesta coleção."
-                                ) else AudioList(favorites, currentAudio, favoriteUris, { playAudio(it, favorites) }, ::toggleFavorite)
+                                ) else AudioList(favorites, currentAudio, favoriteUris, { playAudio(it, favorites) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                             }
                             AppTab.FILES -> {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -714,7 +724,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         if (folderVideos.isNotEmpty()) item { Text("VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderVideos, key = { it.uri.toString() }) { video ->
-                                            VideoRow(video, { playVideo(video) })
+                                            VideoRow(video, selected = video.uri.toString() in selectedContentUris, onToggleSelection = { toggleContentSelection(video.uri.toString()) }) { if (selectedContentUris.isEmpty()) playVideo(video) else toggleContentSelection(video.uri.toString()) }
                                         }
                                     }
                                 }
@@ -819,7 +829,7 @@ class MainActivity : ComponentActivity() {
                                                 Text("TEMPORADA $season", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                             }
                                             items(seasonEpisodes, key = { it.uri.toString() }) { video ->
-                                                VideoRow(video) { playVideo(video) }
+                                                VideoRow(video, selected = video.uri.toString() in selectedContentUris, onToggleSelection = { toggleContentSelection(video.uri.toString()) }) { if (selectedContentUris.isEmpty()) playVideo(video) else toggleContentSelection(video.uri.toString()) }
                                             }
                                         }
                                     }
@@ -1466,7 +1476,9 @@ private fun AudioList(
     onPlay: (AudioTrack) -> Unit,
     onFavorite: (AudioTrack) -> Unit,
     onRequestPermission: (() -> Unit)? = null,
-    emptyActionLabel: String = "Permitir acesso às músicas"
+    emptyActionLabel: String = "Permitir acesso às músicas",
+    selectedUris: Set<String> = emptySet(),
+    onToggleSelection: (String) -> Unit = {}
 ) {
     if (tracks.isEmpty()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1487,7 +1499,7 @@ private fun AudioList(
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             items(tracks, key = { it.uri.toString() }) { track ->
-                AudioRow(track, current, track.uri.toString() in favorites, { onPlay(track) }, { onFavorite(track) })
+                AudioRow(track, current, track.uri.toString() in favorites, track.uri.toString() in selectedUris, { onPlay(track) }, { onFavorite(track) }, { onToggleSelection(track.uri.toString()) }, { onToggleSelection(track.uri.toString()) })
             }
         }
     }
@@ -1498,8 +1510,11 @@ private fun AudioRow(
     track: AudioTrack,
     current: AudioTrack?,
     favorite: Boolean,
+    selected: Boolean,
     onPlay: () -> Unit,
-    onFavorite: (() -> Unit)?
+    onFavorite: (() -> Unit)?,
+    onLongPress: () -> Unit,
+    onSelect: () -> Unit
 ) {
     val isCurrent = current?.uri == track.uri
     Row(
@@ -1510,9 +1525,12 @@ private fun AudioRow(
                 color = if (isCurrent) Violet.copy(alpha = .52f) else GaplinPalette.OutlineSoft,
                 shape = GaplinCorners.Control
             )
-            .clickable(onClick = onPlay).padding(horizontal = 10.dp, vertical = 9.dp),
+            .combinedClickable(onClick = { if (selected) onSelect() else onPlay() }, onLongClick = onLongPress)
+            .border(if (selected) 2.dp else 1.dp, if (selected) VioletSoft else GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selected) Icon(Icons.Default.CheckCircle, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
         TrackArtwork(track, Modifier.size(54.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1534,13 +1552,16 @@ private fun AudioRow(
 }
 
 @Composable
-private fun VideoRow(video: VideoEntry, onPlay: () -> Unit) {
+private fun VideoRow(video: VideoEntry, selected: Boolean = false, onToggleSelection: () -> Unit = {}, onPlay: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
             .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            .clickable(onClick = onPlay).padding(10.dp),
+            .combinedClickable(onClick = { if (selected) onToggleSelection() else onPlay() }, onLongClick = onToggleSelection)
+            .border(if (selected) 2.dp else 1.dp, if (selected) VioletSoft else GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selected) Icon(Icons.Default.CheckCircle, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
         VideoArtwork(video, Modifier.size(124.dp, 76.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
