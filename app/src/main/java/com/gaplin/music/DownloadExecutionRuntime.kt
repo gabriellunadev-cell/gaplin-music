@@ -158,8 +158,8 @@ internal object DownloadExecutionRuntime {
             info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED -> "Na fila"
             info.state == WorkInfo.State.RUNNING -> stage ?: "Preparando"
             info.state == WorkInfo.State.SUCCEEDED -> when {
-                info.outputData.getBoolean(KEY_CANCELLED, false) -> "Cancelado"
                 info.outputData.getBoolean("failed", false) -> "Falhou"
+                info.outputData.getBoolean(KEY_CANCELLED, false) -> "Pausado"
                 else -> "Concluído"
             }
             info.state == WorkInfo.State.FAILED -> "Falhou"
