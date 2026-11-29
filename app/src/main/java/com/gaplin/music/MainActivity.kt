@@ -1218,27 +1218,62 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBrand(onRefresh: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 3.dp),
+        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.ic_gaplin_logo),
-            contentDescription = "Símbolo Gaplin Music",
-            modifier = Modifier.size(38.dp).padding(end = 4.dp)
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("GAPLIN", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.1.sp)
-            Text("MUSIC", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
-            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 7.sp, letterSpacing = .6.sp)
+        Box(
+            Modifier.size(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF111329))
+                .border(1.dp, Color(0xFF51318A), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_gaplin_logo),
+                contentDescription = "Gaplin Music",
+                modifier = Modifier.size(43.dp)
+            )
+        }
+        Column(
+            Modifier.weight(1f).padding(start = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Text(
+                "GAPLIN",
+                color = Color(0xFFC4A1FF),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.2.sp
+            )
+            Text(
+                "MUSIC",
+                color = Color.White,
+                fontSize = 23.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.1.sp
+            )
+            Text(
+                "MÚSICA  •  VÍDEO  •  DOWNLOADS",
+                color = TextMuted,
+                fontSize = 8.sp,
+                letterSpacing = .45.sp
+            )
         }
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
+            Modifier.size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(SurfaceDark)
                 .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
             IconButton(onClick = onRefresh) {
-                Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = VioletSoft, modifier = Modifier.size(21.dp))
+                Icon(
+                    Icons.Default.Refresh,
+                    "Atualizar biblioteca",
+                    tint = VioletSoft,
+                    modifier = Modifier.size(21.dp)
+                )
             }
         }
     }
