@@ -620,45 +620,46 @@ class MainActivity : ComponentActivity() {
                                                 selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection
                                             )
                                         } else {
-                                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                                Text("MIXES PARA VOCÊ", color = VioletSoft, fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                                data class SmartMix(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
-                                                val mixes = listOf(
-                                                    SmartMix("__mix__", "Mix para você", "Suas favoritas e seu histórico", Icons.Default.AutoAwesome),
-                                                    SmartMix("__top__", "Mais reproduzidas", "Faixas que você mais escuta", Icons.Default.Equalizer),
-                                                    SmartMix("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
-                                                    SmartMix("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
-                                                )
-                                                LazyColumn(
-                                                    modifier = Modifier.heightIn(max = 300.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    items(mixes, key = { it.id }) { mix ->
-                                                        MusicGroupCard(mix.title, mix.subtitle,
-                                                            when (mix.id) {
-                                                                "__top__" -> playCounts.values.sum()
-                                                                "__favorites__" -> favoriteUris.size
-                                                                "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
-                                                                else -> catalog.audio.size
-                                                            }, mix.icon
-                                                        ) { selectedSmartGenre = mix.id }
+                                            data class SmartMix(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
+                                            val mixes = listOf(
+                                                SmartMix("__mix__", "Mix para você", "Suas favoritas e seu histórico", Icons.Default.AutoAwesome),
+                                                SmartMix("__top__", "Mais reproduzidas", "Faixas que você mais escuta", Icons.Default.Equalizer),
+                                                SmartMix("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
+                                                SmartMix("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
+                                            )
+                                            val detectedGenres = (MusicGenreClassifier.genres.map { it.name } + "Não identificado")
+                                                .filter { smartGroups[it].orEmpty().isNotEmpty() }
+
+                                            // Keep mixes and genres in one scroll container so the bottom section
+                                            // cannot be pushed below the viewport by a nested LazyColumn.
+                                            LazyColumn(
+                                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(9.dp),
+                                                contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp)
+                                            ) {
+                                                item(key = "smart-mixes-title") {
+                                                    Text("MIXES PARA VOCÊ", color = VioletSoft, fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                                }
+                                                items(mixes, key = { it.id }) { mix ->
+                                                    MusicGroupCard(mix.title, mix.subtitle,
+                                                        when (mix.id) {
+                                                            "__top__" -> playCounts.values.sum()
+                                                            "__favorites__" -> favoriteUris.size
+                                                            "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
+                                                            else -> catalog.audio.size
+                                                        }, mix.icon
+                                                    ) { selectedSmartGenre = mix.id }
+                                                }
+                                                item(key = "detected-genres-title") {
+                                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                        Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                                        Text("Playlists que se organizam conforme as músicas da sua biblioteca.",
+                                                            color = TextMuted, fontSize = 11.sp)
                                                     }
                                                 }
-                                                Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                                Text("Playlists que se organizam conforme as músicas da sua biblioteca.",
-                                                    color = TextMuted, fontSize = 11.sp)
-                                            }
-                                            LazyColumn(
-                                                verticalArrangement = Arrangement.spacedBy(9.dp),
-                                                contentPadding = PaddingValues(bottom = 16.dp)
-                                            ) {
-                                                items(
-                                                    (MusicGenreClassifier.genres.map { it.name } + "Não identificado")
-                                                        .filter { smartGroups[it].orEmpty().isNotEmpty() },
-                                                    key = { it }
-                                                ) { genreName ->
+                                                items(detectedGenres, key = { "genre:$it" }) { genreName ->
                                                     val genre = MusicGenreClassifier.genres.firstOrNull { it.name == genreName }
                                                         ?: MusicGenreClassifier.Genre("Não identificado", "🎧", "Gênero ainda não reconhecido")
                                                     SmartGenreCard(genre, smartGroups[genreName].orEmpty().size) {
