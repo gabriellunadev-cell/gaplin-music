@@ -1058,7 +1058,7 @@ private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Uni
                             override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
                                 val text = message.message()
                                 if (text.contains("153") || text.contains("101") || text.contains("150")) {
-                                    previewError = "O YouTube recusou a reprodução incorporada (código \${text.filter { it.isDigit() }.take(3)})."
+                                    previewError = "O YouTube recusou a reprodução incorporada (código ${text.filter { it.isDigit() }.take(3)})."
                                 }
                                 return true
                             }
@@ -1079,7 +1079,7 @@ private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Uni
                                 response: android.webkit.WebResourceResponse?
                             ) {
                                 if (request?.isForMainFrame == true && (response?.statusCode ?: 200) >= 400) {
-                                    previewError = "O servidor do vídeo respondeu com erro HTTP \${response?.statusCode ?: ""}."
+                                    previewError = "O servidor do vídeo respondeu com erro HTTP ${response?.statusCode ?: ""}."
                                 }
                             }
                         }
