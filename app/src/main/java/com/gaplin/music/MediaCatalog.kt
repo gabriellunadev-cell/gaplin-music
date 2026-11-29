@@ -66,11 +66,13 @@ private object MediaDurationCache {
 }
 
 data class DevicePlaylist(val id: String, val name: String, val tracks: List<AudioTrack>, val sourceLabel: String)
+data class DeviceVideoPlaylist(val id: String, val name: String, val videos: List<VideoEntry>, val sourceLabel: String)
 
 data class MediaSnapshot(
     val audio: List<AudioTrack>,
     val videos: List<VideoEntry>,
-    val playlists: List<DevicePlaylist> = emptyList()
+    val playlists: List<DevicePlaylist> = emptyList(),
+    val videoPlaylists: List<DeviceVideoPlaylist> = emptyList()
 ) {
     val folders: List<String>
         get() = (audio.map { it.folderPath } + videos.map { it.folderPath })
@@ -135,6 +137,27 @@ object MediaCatalog {
             "wpl" -> Regex("(?is)<media\\b[^>]*\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']").findAll(content).map { it.groupValues[1].trim() }.toList()
             else -> emptyList()
         }
+    }
+
+
+    private fun resolvePlaylistVideos(entries: List<String>, parent: String, videos: List<VideoEntry>): List<VideoEntry> {
+        val result = mutableListOf<VideoEntry>()
+        entries.forEach { raw ->
+            val entry = raw.trim().replace(String(charArrayOf(92)), "/")
+            if (entry.startsWith("http://", true) || entry.startsWith("https://", true)) return@forEach
+            val decoded = runCatching { java.net.URLDecoder.decode(entry, Charsets.UTF_8.name()) }.getOrDefault(entry)
+            val path = if (decoded.startsWith("file:", true) || decoded.startsWith("content:", true)) Uri.parse(decoded).path.orEmpty() else decoded
+            val base = path.substringAfterLast('/').substringBeforeLast('.').replace(Regex("[._]+"), " ").trim()
+            val normalized = path.trimStart('/').lowercase(Locale.ROOT)
+            val match = videos.firstOrNull { video ->
+                val videoPath = video.uri.path.orEmpty().trimStart('/').lowercase(Locale.ROOT)
+                val folder = video.folderPath.removePrefix("SAF: ").trim('/').lowercase(Locale.ROOT)
+                video.uri.toString().equals(decoded, true) || videoPath == normalized ||
+                    (video.title.equals(base, true) && (folder.isBlank() || normalized.contains(folder) || parent.lowercase(Locale.ROOT).contains(folder)))
+            }
+            if (match != null && result.none { it.uri == match.uri }) result += match
+        }
+        return result
     }
 
     private fun resolvePlaylistTracks(entries: List<String>, parent: String, audio: List<AudioTrack>): List<AudioTrack> {
@@ -591,7 +614,12 @@ object MediaCatalog {
                 DevicePlaylist(p.id, p.name, it, p.uri.toString())
             }
         }
-        return MediaSnapshot(audio, videos, playlists)
+        val videoPlaylists = pending.mapNotNull { p ->
+            resolvePlaylistVideos(p.entries, p.parent, videos).takeIf { it.isNotEmpty() }?.let {
+                DeviceVideoPlaylist(p.id, p.name, it, p.uri.toString())
+            }
+        }
+        return MediaSnapshot(audio, videos, playlists, videoPlaylists)
     }
 
     private fun readEmbeddedAudioMetadata(
