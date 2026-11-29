@@ -15,7 +15,7 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Gerenciador de arquivos com filtros, análise SHA-256 de duplicados, cópia e exclusão autorizada pelo Android.
 - Interface híbrida renovada, com identidade visual consistente e entrada de launcher para Android TV.\n- Dados de cada tarefa de download reconstruídos diretamente do WorkManager; compatibilidade mantida com metadados legados.\n- Testes unitários cobrindo persistência dos parâmetros de download e bloqueio de links HTTP inseguros.
 
-## Tecnologias
+## Compatibilidade de plataformas\n\n- Android para celulares e tablets, mantendo a experiência de toque.\n- Android TV: manifesto com entrada Leanback e banner de inicialização; a validação de navegação por controle remoto em dispositivo físico ainda é necessária antes de declarar suporte final.\n\n## Tecnologias
 
 - Kotlin, Jetpack Compose e Material 3
 - AndroidX Media3
