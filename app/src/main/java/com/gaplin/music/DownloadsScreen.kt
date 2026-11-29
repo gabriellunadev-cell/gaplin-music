@@ -720,44 +720,108 @@ private fun DownloadResultCard(
     onPreview: () -> Unit,
     onQuickDownload: () -> Unit
 ) {
+    val kindLabel = when (item.kind) {
+        RemoteMediaKind.VIDEO -> "VÍDEO"
+        RemoteMediaKind.PLAYLIST -> "PLAYLIST"
+        RemoteMediaKind.CHANNEL -> "CANAL"
+    }
     Row(
-        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
-            .background(DownloadCard)
-            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            .clickable(onClick = onOpen).padding(10.dp),
+        Modifier.fillMaxWidth()
+            .clip(GaplinCorners.Card)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF17243A), DownloadCard, Color(0xFF111A2B))
+                )
+            )
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card)
+            .clickable(onClick = onOpen)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl,
-            contentDescription = "Capa de " + item.title,
-            modifier = Modifier.width(116.dp).height(74.dp).clip(GaplinCorners.Small)
-                .background(DownloadCardRaised),
-            contentScale = ContentScale.Crop
-        )
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(item.author, color = DownloadMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when (item.kind) {
-                    RemoteMediaKind.VIDEO -> listOf(item.duration, item.subtitle).filter { it.isNotBlank() }.joinToString(" • ")
-                    RemoteMediaKind.PLAYLIST -> item.subtitle.ifBlank { "Playlist" }
-                    RemoteMediaKind.CHANNEL -> "Canal"
-                },
-                color = DownloadMuted.copy(alpha = .8f),
-                fontSize = 10.sp,
-                maxLines = 1
+        Box(
+            Modifier.width(106.dp).height(76.dp)
+                .clip(GaplinCorners.Small)
+                .background(DownloadCardRaised)
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl,
+                contentDescription = "Capa de " + item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (item.kind != RemoteMediaKind.CHANNEL) IconButton(onClick = onPreview) {
-                Icon(Icons.Default.PlayArrow, "Reproduzir prévia", tint = DownloadGreen)
+            Box(
+                Modifier.align(Alignment.BottomStart)
+                    .padding(5.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xD9000000))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            ) {
+                Text(kindLabel, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
             }
-            IconButton(onClick = onQuickDownload) {
-            Icon(
-                if (item.kind == RemoteMediaKind.CHANNEL) Icons.Default.ArrowBack else Icons.Default.Download,
-                if (item.kind == RemoteMediaKind.CHANNEL) "Abrir canal" else "Baixar vídeo",
-                tint = DownloadAccent
+            if (item.kind != RemoteMediaKind.CHANNEL) {
+                Box(
+                    Modifier.align(Alignment.Center).size(31.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xD9000000))
+                        .border(1.dp, Color.White.copy(alpha = .65f), RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                }
+            }
+        }
+        Column(
+            Modifier.weight(1f).padding(horizontal = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                item.title,
+                color = Color.White,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
+            Text(item.author, color = DownloadMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val meta = when (item.kind) {
+                RemoteMediaKind.VIDEO -> listOf(item.duration, item.subtitle).filter { it.isNotBlank() }.joinToString(" • ")
+                RemoteMediaKind.PLAYLIST -> item.subtitle.ifBlank { "Playlist de vídeos" }
+                RemoteMediaKind.CHANNEL -> item.subtitle.ifBlank { "Canal do YouTube" }
+            }
+            if (meta.isNotBlank()) {
+                Text(meta, color = DownloadMuted.copy(alpha = .8f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (item.kind != RemoteMediaKind.CHANNEL) {
+                FilledTonalIconButton(
+                    onClick = onPreview,
+                    modifier = Modifier.size(36.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = DownloadGreen.copy(alpha = .15f),
+                        contentColor = DownloadGreen
+                    )
+                ) {
+                    Icon(Icons.Default.PlayArrow, "Reproduzir prévia", modifier = Modifier.size(21.dp))
+                }
+            }
+            FilledTonalIconButton(
+                onClick = onQuickDownload,
+                modifier = Modifier.size(36.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = DownloadAccent.copy(alpha = .15f),
+                    contentColor = DownloadAccent
+                )
+            ) {
+                Icon(
+                    if (item.kind == RemoteMediaKind.CHANNEL) Icons.Default.ArrowBack else Icons.Default.Download,
+                    if (item.kind == RemoteMediaKind.CHANNEL) "Abrir canal" else "Baixar conteúdo",
+                    modifier = Modifier.size(19.dp)
+                )
             }
         }
     }
@@ -773,42 +837,91 @@ private fun DownloadDetail(
     onDownloadVideo: () -> Unit,
     onPreview: () -> Unit
 ) {
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
-    ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = DownloadAccent) }
-            Text("Detalhes do conteúdo", color = Color.White, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) {
+                Icon(Icons.Default.ArrowBack, "Voltar para os resultados", tint = DownloadAccent)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Detalhes do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Confira a mídia antes de salvar", color = DownloadMuted, fontSize = 10.sp)
+            }
         }
-        AsyncImage(
-            model = item.thumbnailUrl,
-            contentDescription = "Prévia de " + item.title,
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(GaplinCorners.Card)
-                .background(DownloadCard)
-                .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card),
-            contentScale = ContentScale.Crop
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(item.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(item.author, color = DownloadMuted, fontSize = 13.sp)
-            if (item.duration.isNotBlank() || item.subtitle.isNotBlank()) {
-                Text(
-                    listOf(item.duration, item.subtitle).filter { it.isNotBlank() }.joinToString(" • "),
-                    color = DownloadMuted,
-                    fontSize = 11.sp
+        Column(
+            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                .background(Brush.linearGradient(listOf(Color(0xFF1B2A43), Color(0xFF111A2B))))
+                .border(1.dp, GaplinPalette.Outline, GaplinCorners.CardLarge)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.fillMaxWidth().height(194.dp)
+                    .clip(GaplinCorners.Card)
+                    .background(DownloadCardRaised)
+            ) {
+                AsyncImage(
+                    model = item.thumbnailUrl,
+                    contentDescription = "Capa de " + item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
                 )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
+                    )
+                )
+                if (item.kind != RemoteMediaKind.CHANNEL) {
+                    FilledTonalIconButton(
+                        onClick = onPreview,
+                        modifier = Modifier.align(Alignment.Center).size(54.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color(0xE61A2540),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, "Assistir prévia", modifier = Modifier.size(32.dp))
+                    }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(10.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(Color(0xD9000000))
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        when (item.kind) {
+                            RemoteMediaKind.VIDEO -> "VÍDEO"
+                            RemoteMediaKind.PLAYLIST -> "PLAYLIST"
+                            RemoteMediaKind.CHANNEL -> "CANAL"
+                        },
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .7.sp
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(item.title, color = Color.White, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                Text(item.author, color = DownloadMuted, fontSize = 12.sp)
+                val metadata = listOf(item.duration, item.subtitle).filter { it.isNotBlank() }.joinToString(" • ")
+                if (metadata.isNotBlank()) Text(metadata, color = DownloadAccent, fontSize = 10.sp)
             }
         }
         if (item.kind == RemoteMediaKind.CHANNEL) {
             EmptyDownloadState(
                 title = "Escolha um vídeo",
-                message = "A pesquisa encontrou um canal. Abra a pesquisa e escolha um vídeo específico para baixar.",
+                message = "A pesquisa encontrou um canal. Volte aos resultados e selecione um vídeo específico para reproduzir ou baixar.",
                 icon = Icons.Default.VideoLibrary
             )
         } else {
-            OutlinedButton(onClick = onPreview, modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = GaplinCorners.Control, colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadGreen)) {
+            OutlinedButton(
+                onClick = onPreview,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = GaplinCorners.Control,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadGreen),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DownloadGreen.copy(alpha = .55f))
+            ) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Assistir antes de baixar", fontWeight = FontWeight.Bold)
@@ -816,19 +929,24 @@ private fun DownloadDetail(
             Button(
                 onClick = onDownloadVideo,
                 enabled = engineReady,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = GaplinCorners.Control,
                 colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep, contentColor = Color.White)
             ) {
                 Icon(Icons.Default.Download, null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (downloading) "Adicionar à fila" else if (item.kind == RemoteMediaKind.PLAYLIST) "Baixar playlist • escolher qualidade" else "Escolher qualidade do vídeo", fontWeight = FontWeight.Bold)
+                Text(
+                    if (downloading) "Adicionar à fila"
+                    else if (item.kind == RemoteMediaKind.PLAYLIST) "Baixar playlist • escolher qualidade"
+                    else "Escolher qualidade do vídeo",
+                    fontWeight = FontWeight.Bold
+                )
             }
             OutlinedButton(
                 onClick = onDownloadAudio,
                 enabled = engineReady,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = GaplinCorners.Control,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
             ) {
                 Icon(Icons.Default.Headphones, null)
@@ -836,21 +954,24 @@ private fun DownloadDetail(
                 Text(if (downloading) "Adicionar áudio à fila" else "Escolher MP3 ou M4A")
             }
             Text(
-                "O áudio será convertido para o formato escolhido: MP3 ou M4A (AAC). A qualidade final também depende da fonte original.",
+                "A qualidade final depende das opções oferecidas pela fonte original.",
                 color = DownloadMuted,
                 fontSize = 10.sp
             )
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DownloadCard).padding(12.dp),
+            Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                .background(DownloadCard).border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+                .padding(11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Info, null, tint = DownloadAccent)
+            Icon(Icons.Default.Info, null, tint = DownloadAccent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(9.dp))
             Text(
-                "Use apenas conteúdos que você criou, possui ou tem autorização para baixar. O Gaplin Music não remove DRM nem contorna controles de acesso.",
+                "Baixe somente conteúdos que você criou, possui ou tem autorização para salvar. O Gaplin não remove DRM nem contorna controles de acesso.",
                 color = DownloadMuted,
-                fontSize = 10.sp
+                fontSize = 10.sp,
+                lineHeight = 14.sp
             )
         }
     }
@@ -860,34 +981,73 @@ private fun DownloadDetail(
 private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> Unit) {
     val embedUrl = remember(item) {
         val uri = android.net.Uri.parse(item.url)
-        val id = if (uri.host.orEmpty().contains("youtu.be", true)) uri.lastPathSegment else uri.getQueryParameter("v")
+        val videoId = if (uri.host.orEmpty().contains("youtu.be", true)) uri.lastPathSegment else uri.getQueryParameter("v")
         when (item.kind) {
-            RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" + android.net.Uri.encode(uri.getQueryParameter("list") ?: item.id)
-            RemoteMediaKind.VIDEO -> if (!id.isNullOrBlank()) "https://www.youtube.com/embed/${android.net.Uri.encode(id)}?autoplay=1&playsinline=1" else item.url
+            RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" +
+                android.net.Uri.encode(uri.getQueryParameter("list") ?: item.id) + "&autoplay=1&rel=0"
+            RemoteMediaKind.VIDEO -> if (!videoId.isNullOrBlank()) {
+                "https://www.youtube.com/embed/${android.net.Uri.encode(videoId)}?autoplay=1&playsinline=1&rel=0"
+            } else item.url
             RemoteMediaKind.CHANNEL -> item.url
         }
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().clip(GaplinCorners.Card).background(Color(0xFF090F1D))
-            .border(1.dp, GaplinPalette.Outline, GaplinCorners.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                .background(Brush.linearGradient(listOf(Color(0xFF1B2A43), Color(0xFF0B1220))))
+                .border(1.dp, GaplinPalette.Outline, GaplinCorners.CardLarge)
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Prévia do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text(item.title, color = DownloadMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
+                        .background(DownloadGreen.copy(alpha = .15f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.PlayArrow, null, tint = DownloadGreen, modifier = Modifier.size(24.dp))
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, "Fechar prévia", tint = DownloadAccent) }
+                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Prévia do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(item.title, color = DownloadMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.ArrowBack, "Fechar prévia", tint = DownloadAccent)
+                }
             }
-            AndroidView(factory = { context -> WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                webChromeClient = WebChromeClient()
-                webViewClient = WebViewClient()
-                setBackgroundColor(android.graphics.Color.BLACK)
-                loadUrl(embedUrl)
-            } }, update = { view -> if (view.url != embedUrl) view.loadUrl(embedUrl) },
-                modifier = Modifier.fillMaxWidth().height(230.dp).clip(GaplinCorners.Control))
-            Text("A reprodução depende da disponibilidade do conteúdo e das regras da plataforma de origem.", color = DownloadMuted, fontSize = 10.sp)
+            AndroidView(
+                factory = { context ->
+                    WebView(context).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        webChromeClient = WebChromeClient()
+                        webViewClient = WebViewClient()
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        loadUrl(embedUrl)
+                    }
+                },
+                update = { view -> if (view.url != embedUrl) view.loadUrl(embedUrl) },
+                modifier = Modifier.fillMaxWidth().height(218.dp)
+                    .clip(GaplinCorners.Control)
+                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            )
+            Row(
+                Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                    .background(Color(0xFF111D30)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Info, null, tint = DownloadAccent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "A prévia é reproduzida pela plataforma de origem. Feche esta janela para voltar às opções de download.",
+                    color = DownloadMuted,
+                    fontSize = 10.sp,
+                    lineHeight = 14.sp
+                )
+            }
         }
     }
 }
