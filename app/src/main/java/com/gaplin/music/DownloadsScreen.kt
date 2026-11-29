@@ -1023,13 +1023,25 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.loadWithOverviewMode = true
                         settings.useWideViewPort = true
+                        settings.javaScriptCanOpenWindowsAutomatically = false
                         webChromeClient = WebChromeClient()
                         webViewClient = WebViewClient()
                         setBackgroundColor(android.graphics.Color.BLACK)
-                        loadUrl(embedUrl)
+                        // YouTube Error 153 is returned when an embedded-player request
+                        // has no HTTP Referer. Android WebView does not provide one by
+                        // default, so identify this app on every top-level embed request.
+                        val appReferrer = "https://${context.packageName}"
+                        loadUrl(embedUrl, mapOf("Referer" to appReferrer))
                     }
                 },
-                update = { view -> if (view.url != embedUrl) view.loadUrl(embedUrl) },
+                update = { view ->
+                    if (view.url != embedUrl) {
+                        view.loadUrl(
+                            embedUrl,
+                            mapOf("Referer" to "https://${view.context.packageName}")
+                        )
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().height(218.dp)
                     .clip(GaplinCorners.Control)
                     .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
