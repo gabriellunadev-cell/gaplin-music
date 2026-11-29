@@ -434,7 +434,7 @@ class YtDlpDownloadManager(context: Context) {
         // transient network failure, Android process death, or an explicit retry.
         // A completed transfer removes this directory; different qualities/formats
         // use different workspaces and cannot corrupt one another.
-        val transferKey = stableTransferKey(item.url, audioOnly, videoHeight, safeAudioFormat)
+        val transferKey = DownloadResumePolicy.transferKey(item.url, audioOnly, videoHeight, safeAudioFormat)
         val jobDirectory = File(tempDirectory, transferKey).apply {
             if (!exists() && !mkdirs() || !isDirectory) {
                 throw IllegalStateException("Não foi possível preparar a pasta temporária do download.")
@@ -573,19 +573,6 @@ class YtDlpDownloadManager(context: Context) {
             // are bounded by cleanupStaleTempDownloads(), which removes entries >24h.
             throw error
         }
-    }
-
-    private fun stableTransferKey(
-        url: String,
-        audioOnly: Boolean,
-        videoHeight: Int,
-        audioFormat: String
-    ): String {
-        val identity = listOf(url, audioOnly.toString(), videoHeight.toString(), audioFormat)
-            .joinToString("|")
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(identity.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { byte -> "%02x".format(byte) }
     }
 
     private fun publish(source: File, audioOnly: Boolean): DownloadedMedia {
