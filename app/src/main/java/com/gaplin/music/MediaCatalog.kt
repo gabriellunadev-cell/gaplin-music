@@ -143,7 +143,7 @@ object MediaCatalog {
     private fun resolvePlaylistVideos(entries: List<String>, parent: String, videos: List<VideoEntry>): List<VideoEntry> {
         val result = mutableListOf<VideoEntry>()
         entries.forEach { raw ->
-            val entry = raw.trim().replace(String(charArrayOf(92)), "/")
+            val entry = raw.trim().replace('\\\\', '/')
             if (entry.startsWith("http://", true) || entry.startsWith("https://", true)) return@forEach
             val decoded = runCatching { java.net.URLDecoder.decode(entry, Charsets.UTF_8.name()) }.getOrDefault(entry)
             val path = if (decoded.startsWith("file:", true) || decoded.startsWith("content:", true)) Uri.parse(decoded).path.orEmpty() else decoded
