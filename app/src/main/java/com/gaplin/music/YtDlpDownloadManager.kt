@@ -441,8 +441,7 @@ class YtDlpDownloadManager(context: Context) {
             }
         }
 
-        try {
-            val outputTemplate = File(
+        val outputTemplate = File(
                 jobDirectory,
                 "%(title).120B [%(id)s].%(ext)s"
             ).absolutePath
@@ -567,9 +566,8 @@ class YtDlpDownloadManager(context: Context) {
 
             val publishedFiles = completedFiles.map { file -> publish(file, audioOnly) }
             // Only remove resumable fragments after every output has been published.
-            jobDirectory.deleteRecursively()
-            publishedFiles
-        }
+        jobDirectory.deleteRecursively()
+        publishedFiles
     }
 
     private fun publish(source: File, audioOnly: Boolean): DownloadedMedia {
