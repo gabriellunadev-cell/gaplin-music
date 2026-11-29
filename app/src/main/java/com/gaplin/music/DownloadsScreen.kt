@@ -544,8 +544,6 @@ fun DownloadsScreen(
                                 onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
                                 onCancel = {
                                     DownloadExecutionRuntime.requestCancel(context, task.id)
-                                    runCatching { java.util.UUID.fromString(task.id) }
-                                        .onSuccess { workManager.cancelWorkById(it) }
                                     if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
                                         manager.cancelCurrentDownload()
                                     }
