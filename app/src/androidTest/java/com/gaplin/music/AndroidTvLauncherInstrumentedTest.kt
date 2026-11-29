@@ -20,7 +20,7 @@ class AndroidTvLauncherInstrumentedTest {
 
         val launchActivities = packageManager.queryIntentActivities(
             leanbackIntent,
-            PackageManager.MATCH_DEFAULT_ONLY
+            0
         )
         assertTrue(
             "Gaplin Music must expose a Leanback launcher activity",
