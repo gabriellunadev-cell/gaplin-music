@@ -634,9 +634,9 @@ class MainActivity : ComponentActivity() {
                                                     modifier = Modifier.heightIn(max = 300.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    items(mixes, key = { it.first }) { mix ->
+                                                    items(mixes, key = { it.id }) { mix ->
                                                         MusicGroupCard(mix.title, mix.subtitle,
-                                                            when (mix.first) {
+                                                            when (mix.id) {
                                                                 "__top__" -> playCounts.values.sum()
                                                                 "__favorites__" -> favoriteUris.size
                                                                 "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
