@@ -113,6 +113,21 @@ public class YtDlp {
         }
     }
 
+
+    public static String resolveStream(String url, String[] options) throws YtDlpException {
+        ensureInitialized();
+        try {
+            return Python.getInstance()
+                    .getModule("ytdlp_runner")
+                    .callAttr("resolve_stream", url, options == null ? new String[0] : options)
+                    .toJava(String.class);
+        } catch (PyException e) {
+            throw new YtDlpException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new YtDlpException(e.getMessage(), e);
+        }
+    }
+
     public static String getVersion() throws YtDlpException {
         ensureInitialized();
         try {
