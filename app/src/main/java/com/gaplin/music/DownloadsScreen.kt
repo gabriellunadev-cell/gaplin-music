@@ -86,7 +86,6 @@ fun DownloadsScreen(
     var selectedSource by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedSection by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedResult by remember { mutableStateOf<RemoteMediaResult?>(null) }
-    var previewItem by remember { mutableStateOf<RemoteMediaResult?>(null) }
     var previewPlaying by rememberSaveable { mutableStateOf(false) }
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
@@ -495,7 +494,7 @@ fun DownloadsScreen(
                             DownloadResultCard(
                                 item = item,
                                 onOpen = { selectedResult = item },
-                                onPreview = { previewItem = item },
+                                onPreview = { selectedResult = item; previewPlaying = true },
                                 onQuickAudio = {
                                     if (item.kind != RemoteMediaKind.CHANNEL) {
                                         pendingDownloadChoice = PendingDownloadChoice(item, true)
@@ -615,8 +614,6 @@ fun DownloadsScreen(
             }
         }
     }
-
-    previewItem?.let { item -> RemoteMediaPreviewDialog(item) { previewItem = null } }
 
     pendingDownloadChoice?.let { choice ->
         AlertDialog(
