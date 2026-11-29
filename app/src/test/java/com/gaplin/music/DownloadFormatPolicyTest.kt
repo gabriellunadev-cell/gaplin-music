@@ -19,7 +19,7 @@ class DownloadFormatPolicyTest {
     @Test
     fun videoSelectionMergesBestStreamsUpToFourK() {
         assertEquals(
-            "bestvideo[height<=2160]+bestaudio/best[height<=2160]",
+            "bestvideo[height<=2160][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=2160][vcodec^=avc1]/best[height<=2160][ext=mp4]/best[height<=2160]",
             DownloadFormatPolicy.selector(audioOnly = false, videoHeight = 2160)
         )
     }
