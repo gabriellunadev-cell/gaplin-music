@@ -23,7 +23,8 @@ data class AudioTrack(
     val albumId: Long = -1L,
     val artworkUri: Uri? = null,
     val mimeType: String? = null,
-    val dateAddedEpochSeconds: Long = 0L
+    val dateAddedEpochSeconds: Long = 0L,
+    val embeddedGenre: String? = null
 )
 
 data class VideoEntry(
@@ -50,7 +51,8 @@ private data class EmbeddedAudioMetadata(
     val title: String?,
     val artist: String?,
     val album: String?,
-    val artworkUri: Uri?
+    val artworkUri: Uri?,
+    val genre: String? = null
 )
 
 private object EmbeddedAudioMetadataCache {
@@ -274,6 +276,7 @@ object MediaCatalog {
                         durationMs = readDuration(context, uri, "legacy-audio-${file.name.hashCode()}-${file.lastModified()}"),
                         album = embedded.album?.takeIf(String::isNotBlank) ?: "Downloads",
                         artworkUri = embedded.artworkUri,
+                        embeddedGenre = embedded.genre,
                         mimeType = downloadedMime(file.name),
                         dateAddedEpochSeconds = file.lastModified() / 1000L
                     )
@@ -345,6 +348,7 @@ object MediaCatalog {
                     durationMs = cursor.getLong(duration).coerceAtLeast(0L),
                     album = embedded.album?.takeIf(String::isNotBlank) ?: "Downloads",
                     artworkUri = embedded.artworkUri,
+                    embeddedGenre = embedded.genre,
                     mimeType = resolvedMime,
                     dateAddedEpochSeconds = cursor.getLong(date)
                 )
@@ -640,6 +644,7 @@ object MediaCatalog {
             val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 ?: retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)
             val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            val genre = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE)
             val picture = retriever.embeddedPicture
             val artworkUri = if (
                 picture != null && picture.isNotEmpty() && picture.size <= 8 * 1024 * 1024 &&
@@ -651,7 +656,7 @@ object MediaCatalog {
                 }
                 Uri.fromFile(cached)
             } else null
-            EmbeddedAudioMetadata(title, artist, album, artworkUri)
+            EmbeddedAudioMetadata(title, artist, album, artworkUri, genre)
         } catch (_: Exception) {
             EmbeddedAudioMetadata(null, null, null, null)
         } finally {
