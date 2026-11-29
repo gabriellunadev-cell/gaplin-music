@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
             .getString("media_tree_uri", null)?.let(Uri::parse)
         refreshPermissions()
         requestMissingPermissions()
+        val isTvDevice = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
         setContent {
             val libraryRepository = remember { MediaLibraryRepository(this@MainActivity) }
@@ -332,7 +333,7 @@ class MainActivity : ComponentActivity() {
                 showPlayer = true
                 previousVideoOrientation = requestedOrientation
                 fullscreenVideoLandscape = false
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                requestedOrientation = if (isTvDevice) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 showFullscreenVideo = true
 
                 val mediaItemBuilder = MediaItem.Builder()
@@ -964,7 +965,7 @@ class MainActivity : ComponentActivity() {
                                         IconButton(
                                             onClick = {
                                                 fullscreenVideoLandscape = !fullscreenVideoLandscape
-                                                requestedOrientation = if (fullscreenVideoLandscape) {
+                                                requestedOrientation = if (isTvDevice || fullscreenVideoLandscape) {
                                                     ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                                                 } else {
                                                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
