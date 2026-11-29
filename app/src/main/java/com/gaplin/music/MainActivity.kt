@@ -160,6 +160,7 @@ class MainActivity : ComponentActivity() {
             var activeTab by remember { mutableStateOf(AppTab.MUSIC) }
             var search by remember { mutableStateOf("") }
             var favoriteUris by remember { mutableStateOf(loadFavorites()) }
+            var playCounts by remember { mutableStateOf(loadPlayCounts()) }
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
             var currentVideo by remember { mutableStateOf<VideoEntry?>(null) }
             var playing by remember { mutableStateOf(false) }
@@ -310,6 +311,10 @@ class MainActivity : ComponentActivity() {
             }
 
             fun playAudio(track: AudioTrack, sourceQueue: List<AudioTrack> = catalog.audio) {
+                val key = track.uri.toString()
+                playCounts = (playCounts + (key to ((playCounts[key] ?: 0) + 1))).toList()
+                    .takeLast(500).toMap()
+                savePlayCounts(playCounts)
                 currentAudio = track
                 currentVideo = null
                 videoMode = false
@@ -579,22 +584,64 @@ class MainActivity : ComponentActivity() {
                                         val smartGroups = remember(filtered) { MusicGenreClassifier.tracksByGenre(filtered) }
                                         val selectedGenreTracks = selectedSmartGenre?.let { smartGroups[it].orEmpty() }
                                         if (selectedSmartGenre != null) {
+                                            val smartQueue = when (selectedSmartGenre) {
+                                                "__mix__" -> catalog.audio.sortedWith(
+                                                    compareByDescending<AudioTrack> { playCounts[it.uri.toString()] ?: 0 }
+                                                        .thenByDescending { it.uri.toString() in favoriteUris }
+                                                ).take(60)
+                                                "__favorites__" -> catalog.audio.filter { it.uri.toString() in favoriteUris }
+                                                "__top__" -> catalog.audio.sortedByDescending { playCounts[it.uri.toString()] ?: 0 }
+                                                    .filter { (playCounts[it.uri.toString()] ?: 0) > 0 }.take(60)
+                                                "__discover__" -> catalog.audio.filter { (playCounts[it.uri.toString()] ?: 0) == 0 }
+                                                    .sortedByDescending { it.dateAddedEpochSeconds }.take(60)
+                                                else -> selectedGenreTracks.orEmpty()
+                                            }
+                                            val smartTitle = when (selectedSmartGenre) {
+                                                "__mix__" -> "Mix para você"
+                                                "__favorites__" -> "Suas favoritas"
+                                                "__top__" -> "Mais reproduzidas"
+                                                "__discover__" -> "Novas descobertas"
+                                                else -> selectedSmartGenre!!
+                                            }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { selectedSmartGenre = null }) {
                                                     Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
                                                 }
                                                 Column(Modifier.weight(1f)) {
-                                                    Text(selectedSmartGenre!!, color = Color.White, fontWeight = FontWeight.Bold)
-                                                    Text("${selectedGenreTracks?.size ?: 0} faixas identificadas", color = TextMuted, fontSize = 11.sp)
+                                                    Text(smartTitle, color = Color.White, fontWeight = FontWeight.Bold)
+                                                    Text("${smartQueue.size} faixas • mix atualizado automaticamente", color = TextMuted, fontSize = 11.sp)
                                                 }
                                             }
                                             AudioList(
-                                                selectedGenreTracks.orEmpty(), currentAudio, favoriteUris,
-                                                { playAudio(it, selectedGenreTracks.orEmpty()) }, ::toggleFavorite,
+                                                smartQueue, currentAudio, favoriteUris,
+                                                { playAudio(it, smartQueue) }, ::toggleFavorite,
                                                 selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection
                                             )
                                         } else {
                                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("MIXES PARA VOCÊ", color = VioletSoft, fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                                val mixes = listOf(
+                                                    Triple("__mix__", "Mix para você", "Suas favoritas e seu histórico", Icons.Default.AutoAwesome),
+                                                    Triple("__top__", "Mais reproduzidas", "Faixas que você mais escuta", Icons.Default.Equalizer),
+                                                    Triple("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
+                                                    Triple("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
+                                                )
+                                                LazyColumn(
+                                                    modifier = Modifier.heightIn(max = 300.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    items(mixes, key = { it.first }) { mix ->
+                                                        MusicGroupCard(mix.second, mix.third,
+                                                            when (mix.first) {
+                                                                "__top__" -> playCounts.values.sum()
+                                                                "__favorites__" -> favoriteUris.size
+                                                                "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
+                                                                else -> catalog.audio.size
+                                                            }, mix.fourth
+                                                        ) { selectedSmartGenre = mix.first }
+                                                    }
+                                                }
                                                 Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                                 Text("Playlists que se organizam conforme as músicas da sua biblioteca.",
@@ -1246,6 +1293,29 @@ class MainActivity : ComponentActivity() {
     private fun loadFavorites(): Set<String> =
         getSharedPreferences("gaplin_music", MODE_PRIVATE)
             .getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
+
+    private fun loadPlayCounts(): Map<String, Int> {
+        val raw = getSharedPreferences("gaplin_music", MODE_PRIVATE)
+            .getString("play_counts", "{}") ?: "{}"
+        return runCatching {
+            val json = JSONObject(raw)
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, json.optInt(key, 0).coerceAtLeast(0))
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun savePlayCounts(counts: Map<String, Int>) {
+        val json = JSONObject()
+        counts.forEach { (uri, count) -> json.put(uri, count) }
+        getSharedPreferences("gaplin_music", MODE_PRIVATE).edit()
+            .putString("play_counts", json.toString()).apply()
+    }
+
 
     override fun onResume() {
         super.onResume()
