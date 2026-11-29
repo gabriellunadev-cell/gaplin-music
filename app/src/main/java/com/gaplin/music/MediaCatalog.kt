@@ -96,7 +96,28 @@ object MediaCatalog {
             .sortedWith(compareByDescending<AudioTrack> { it.dateAddedEpochSeconds }.thenBy { it.title.lowercase() })
         val videos = ((if (includeVideo) scanVideos(context) else emptyList()) + scanGaplinDownloadsVideos(context))
             .distinctBy { "${it.folderPath.lowercase()}|${it.title.lowercase()}|${it.mimeType.orEmpty().lowercase()}" }
-        return MediaSnapshot(audio, videos, scanMediaStorePlaylists(context, audio))
+        val devicePlaylists = scanMediaStorePlaylists(context, audio)
+        // Cada pasta de música do aparelho também vira uma playlist automática.
+        // A identidade usa o caminho completo para não misturar pastas homônimas.
+        val folderPlaylists = audio
+            .filter { it.folderPath.isNotBlank() }
+            .groupBy { it.folderPath.trimEnd('/') }
+            .toSortedMap(String.CASE_INSENSITIVE_ORDER)
+            .mapNotNull { (folderPath, tracks) ->
+                val orderedTracks = tracks.sortedWith(
+                    compareBy<AudioTrack> { it.title.lowercase(Locale.ROOT) }
+                        .thenBy { it.artist.lowercase(Locale.ROOT) }
+                )
+                orderedTracks.takeIf { it.isNotEmpty() }?.let {
+                    val folderName = folderPath.substringAfterLast('/').ifBlank { "Músicas do dispositivo" }
+                    DevicePlaylist("folder:$folderPath", folderName, it, "Pasta do dispositivo")
+                }
+            }
+        val allPlaylists = (devicePlaylists + folderPlaylists)
+            .distinctBy { it.id }
+            .sortedWith(compareBy<DevicePlaylist> { it.sourceLabel != "Pasta do dispositivo" }
+                .thenBy { it.name.lowercase(Locale.ROOT) })
+        return MediaSnapshot(audio, videos, allPlaylists)
     }
 
     private fun scanMediaStorePlaylists(context: Context, audio: List<AudioTrack>): List<DevicePlaylist> {
