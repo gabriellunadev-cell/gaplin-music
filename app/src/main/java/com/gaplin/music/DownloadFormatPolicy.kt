@@ -19,7 +19,7 @@ internal object DownloadFormatPolicy {
             "bestaudio"
         } else {
             val height = videoHeight.coerceIn(144, 4320)
-            "bestvideo[height<=${height}]+bestaudio/best[height<=${height}]"
+            "bestvideo[height<=${height}][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=${height}][vcodec^=avc1]/best[height<=${height}][ext=mp4]/best[height<=${height}]"
         }
     }
 
