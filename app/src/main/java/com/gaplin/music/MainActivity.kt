@@ -485,8 +485,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     listOf("Músicas", "Recentemente adicionadas", "Playlists", "Pastas", "Artistas", "Álbuns").forEach { section ->
                                         FilterChip(
@@ -496,7 +496,7 @@ class MainActivity : ComponentActivity() {
                                                 selectedMusicGroup = null
                                                 selectedPlaylistId = null
                                             },
-                                            label = { Text(section, fontSize = 11.sp) },
+                                            label = { Text(section, fontSize = 12.sp, fontWeight = if (musicSection == section) FontWeight.SemiBold else FontWeight.Medium) },
                                             shape = RoundedCornerShape(14.dp),
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = Violet.copy(alpha = .24f),
@@ -513,15 +513,19 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 SearchBox(search) { search = it }
-                                val filtered = catalog.audio.filter {
-                                    it.title.contains(search, true) || it.artist.contains(search, true) ||
-                                        it.album.contains(search, true) || it.folderPath.contains(search, true)
+                                val filtered = remember(catalog.audio, search) {
+                                    catalog.audio.filter {
+                                        it.title.contains(search, true) || it.artist.contains(search, true) ||
+                                            it.album.contains(search, true) || it.folderPath.contains(search, true)
+                                    }
                                 }
-                                val groupedTracks = when (musicSection) {
-                                    "Pastas" -> filtered.groupBy { it.folderPath }
-                                    "Artistas" -> filtered.groupBy { it.artist }
-                                    "Álbuns" -> filtered.groupBy { it.album }
-                                    else -> emptyMap()
+                                val groupedTracks = remember(filtered, musicSection) {
+                                    when (musicSection) {
+                                        "Pastas" -> filtered.groupBy { it.folderPath }
+                                        "Artistas" -> filtered.groupBy { it.artist }
+                                        "Álbuns" -> filtered.groupBy { it.album }
+                                        else -> emptyMap()
+                                    }
                                 }
                                 when (musicSection) {
                                     "Músicas" -> AudioList(
@@ -1149,18 +1153,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBrand(onRefresh: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 13.dp),
+        Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_gaplin_logo),
             contentDescription = "Símbolo Gaplin Music",
-            modifier = Modifier.size(49.dp).padding(end = 6.dp)
+            modifier = Modifier.size(45.dp).padding(end = 5.dp)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text("GAPLIN", color = VioletSoft, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.1.sp)
-            Text("MUSIC", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
-            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 9.sp, letterSpacing = .8.sp)
+            Text("GAPLIN", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.1.sp)
+            Text("MUSIC", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
+            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 8.sp, letterSpacing = .8.sp)
         }
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
@@ -1373,15 +1377,15 @@ private fun StatCard(label: String, value: String, icon: androidx.compose.ui.gra
 @Composable
 private fun ScreenHeading(title: String, subtitle: String) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 13.dp),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.width(3.dp).height(35.dp).clip(RoundedCornerShape(4.dp))
+            Modifier.width(3.dp).height(39.dp).clip(RoundedCornerShape(4.dp))
                 .background(Brush.verticalGradient(listOf(Violet, Cyan)))
         )
         Column(Modifier.padding(start = 11.dp)) {
-            Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
+            Text(title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
             Text(subtitle, color = TextMuted, fontSize = 11.sp)
         }
     }
@@ -1470,18 +1474,18 @@ private fun AudioRow(
                 color = if (isCurrent) Violet.copy(alpha = .52f) else GaplinPalette.OutlineSoft,
                 shape = GaplinCorners.Control
             )
-            .clickable(onClick = onPlay).padding(horizontal = 10.dp, vertical = 9.dp),
+            .clickable(onClick = onPlay).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TrackArtwork(track, Modifier.size(48.dp).clip(GaplinCorners.Small))
+        TrackArtwork(track, Modifier.size(60.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     Text("SELECIONADA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                     Spacer(Modifier.width(5.dp))
                 }
-                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (onFavorite != null) {
@@ -1618,18 +1622,18 @@ private fun MusicGroupCard(
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
             .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            .clickable(onClick = onClick).padding(14.dp),
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp))
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(15.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF38236C), Color(0xFF12345E)))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(24.dp))
+            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(28.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count faixas · $subtitle", color = TextMuted, fontSize = 11.sp, maxLines = 1)
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count faixas · $subtitle", color = TextMuted, fontSize = 12.sp, maxLines = 1)
         }
         Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
     }
@@ -1662,13 +1666,13 @@ private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
             .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            .clickable(onClick = onClick).padding(14.dp),
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Folder, null, tint = VioletSoft, modifier = Modifier.size(28.dp))
+        Icon(Icons.Default.Folder, null, tint = VioletSoft, modifier = Modifier.size(34.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(path.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.SemiBold)
-            Text(path, color = TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(path.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            Text(path, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("$count itens", color = VioletSoft, fontSize = 11.sp)
         Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
@@ -1702,19 +1706,40 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 }
 
 
+private object TrackArtworkCache {
+    private val cache = android.util.LruCache<String, ImageBitmap>(64)
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
+}
+
 @Composable
 private fun TrackArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var artwork by remember(track.uri, track.artworkUri) { mutableStateOf<ImageBitmap?>(null) }
+    val cacheKey = remember(track.uri, track.artworkUri) { "${track.uri}|${track.artworkUri}" }
+    var artwork by remember(cacheKey) { mutableStateOf(TrackArtworkCache.get(cacheKey)) }
 
-    LaunchedEffect(track.uri, track.artworkUri) {
-        artwork = withContext(Dispatchers.IO) {
-            track.artworkUri?.let { uri ->
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    }
-                }.getOrNull()
+    LaunchedEffect(cacheKey) {
+        if (artwork == null) {
+            artwork = withContext(Dispatchers.IO) {
+                track.artworkUri?.let { uri ->
+                    runCatching {
+                        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            context.contentResolver.loadThumbnail(uri, Size(256, 256), CancellationSignal())
+                        } else {
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            context.contentResolver.openInputStream(uri)?.use {
+                                BitmapFactory.decodeStream(it, null, bounds)
+                            }
+                            val sample = BitmapFactory.Options().apply {
+                                inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 256)
+                            }
+                            context.contentResolver.openInputStream(uri)?.use {
+                                BitmapFactory.decodeStream(it, null, sample)
+                            }
+                        }
+                        bitmap?.asImageBitmap()?.also { TrackArtworkCache.put(cacheKey, it) }
+                    }.getOrNull()
+                }
             }
         }
     }

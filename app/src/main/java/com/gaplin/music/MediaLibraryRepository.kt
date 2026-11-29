@@ -60,6 +60,6 @@ internal class MediaLibraryRepository(context: Context) {
     }
 
     private companion object {
-        const val CACHE_TTL_MS = 8_000L
+        const val CACHE_TTL_MS = 30_000L
     }
 }
