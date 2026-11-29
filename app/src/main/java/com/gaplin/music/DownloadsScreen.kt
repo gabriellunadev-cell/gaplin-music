@@ -45,9 +45,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.LayoutInflater
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
@@ -328,6 +334,7 @@ fun DownloadsScreen(
                 val detailItem = selectedResult!!
                 DownloadDetail(
                     item = detailItem,
+                    manager = manager,
                     engineReady = engineReady,
                     downloading = downloadInProgress,
                     onBack = { selectedResult = null; previewPlaying = false },
@@ -852,6 +859,7 @@ private fun DownloadResultCard(
 @Composable
 private fun DownloadDetail(
     item: RemoteMediaResult,
+    manager: YtDlpDownloadManager,
     engineReady: Boolean,
     downloading: Boolean,
     onBack: () -> Unit,
@@ -884,7 +892,7 @@ private fun DownloadDetail(
                     .background(Color.Black)
             ) {
                 if (previewPlaying && item.kind != RemoteMediaKind.CHANNEL) {
-                    InlineRemoteMediaPreview(item = item, onClose = onStopPreview)
+                    InlineRemoteMediaPreview(item = item, manager = manager, onClose = onStopPreview)
                 } else {
                 AsyncImage(
                     model = item.thumbnailUrl,
@@ -1005,131 +1013,128 @@ private fun DownloadDetail(
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
-private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Unit) {
+private fun InlineRemoteMediaPreview(
+    item: RemoteMediaResult,
+    manager: YtDlpDownloadManager,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    var previewLoading by remember(item) { mutableStateOf(true) }
     var previewError by remember(item) { mutableStateOf<String?>(null) }
-    var reloadKey by remember(item) { mutableIntStateOf(0) }
+    var retryKey by remember(item) { mutableIntStateOf(0) }
+    val playerState = remember(item) { mutableStateOf<ExoPlayer?>(null) }
 
-    val videoId = remember(item) {
-        val uri = android.net.Uri.parse(item.url)
-        val host = uri.host.orEmpty().lowercase()
-        when {
-            host.contains("youtu.be") -> uri.lastPathSegment
-            uri.getQueryParameter("v")?.isNotBlank() == true -> uri.getQueryParameter("v")
-            else -> {
-                val segments = uri.pathSegments
-                val marker = segments.indexOfFirst { it in listOf("embed", "shorts", "live", "v") }
-                if (marker >= 0) segments.getOrNull(marker + 1) else item.id.takeIf { it.length in 8..15 }
-            }
-        }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,}")) }
+    DisposableEffect(item) {
+        onDispose {
+            playerState.value?.release()
+            playerState.value = null
+        }
     }
-    val embedUrl = remember(item, videoId) {
-        val appOrigin = "https://com.gaplin.music"
-        when (item.kind) {
-            RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" +
-                android.net.Uri.encode(android.net.Uri.parse(item.url).getQueryParameter("list") ?: item.id) +
-                "&autoplay=1&playsinline=1&rel=0&origin=" + android.net.Uri.encode(appOrigin)
-            RemoteMediaKind.VIDEO -> videoId?.let {
-                "https://www.youtube.com/embed/$it?autoplay=1&playsinline=1&rel=0&origin=" +
-                    android.net.Uri.encode(appOrigin)
-            } ?: item.url
-            RemoteMediaKind.CHANNEL -> ""
+
+    LaunchedEffect(item, retryKey) {
+        playerState.value?.release()
+        playerState.value = null
+        previewLoading = true
+        previewError = null
+        try {
+            // Resolve a single H.264/AAC stream with yt-dlp, then render it using
+            // the same native Media3 stack used by the rest of Gaplin Music.
+            val stream = manager.resolvePreviewStream(item)
+            val userAgent = stream.headers.entries
+                .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+                ?.value
+            val requestHeaders = stream.headers.filterKeys {
+                !it.equals("User-Agent", ignoreCase = true)
+            }
+            val httpFactory = DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setUserAgent(
+                    userAgent ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
+                )
+                .setDefaultRequestProperties(requestHeaders)
+
+            val mediaItem = MediaItem.Builder()
+                .setUri(stream.url)
+                .setMimeType(stream.mimeType ?: "video/mp4")
+                .setMediaMetadata(
+                    androidx.media3.common.MediaMetadata.Builder()
+                        .setTitle(stream.title)
+                        .build()
+                )
+                .build()
+
+            val mediaSource = ProgressiveMediaSource.Factory(httpFactory)
+                .createMediaSource(mediaItem)
+            val nativePlayer = ExoPlayer.Builder(context)
+                .setHandleAudioBecomingNoisy(true)
+                .build()
+            nativePlayer.addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    previewError = error.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Não foi possível decodificar o vídeo. Tente novamente ou escolha baixar o arquivo."
+                }
+            })
+            playerState.value = nativePlayer
+            nativePlayer.setMediaSource(mediaSource)
+            nativePlayer.prepare()
+            nativePlayer.playWhenReady = true
+            previewLoading = false
+        } catch (error: Exception) {
+            previewError = error.cause?.message ?: error.message
+                ?: "Não foi possível preparar a reprodução deste conteúdo."
+            previewLoading = false
         }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        key(reloadKey) {
+        val activePlayer = playerState.value
+        if (activePlayer != null) {
             AndroidView(
-                factory = { webContext ->
-                    WebView(webContext).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        settings.allowContentAccess = true
-                        settings.loadsImagesAutomatically = true
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        android.webkit.CookieManager.getInstance().setAcceptCookie(true)
-                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
-                                val text = message.message()
-                                if (text.contains("153") || text.contains("101") || text.contains("150")) {
-                                    previewError = "O YouTube recusou a reprodução incorporada (código ${text.filter { it.isDigit() }.take(3)})."
-                                }
-                                return true
-                            }
-                        }
-                        webViewClient = object : WebViewClient() {
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: android.webkit.WebResourceRequest?,
-                                error: android.webkit.WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    previewError = "Não foi possível carregar o player. Verifique sua conexão e tente novamente."
-                                }
-                            }
-                            override fun onReceivedHttpError(
-                                view: WebView?,
-                                request: android.webkit.WebResourceRequest?,
-                                response: android.webkit.WebResourceResponse?
-                            ) {
-                                if (request?.isForMainFrame == true && (response?.statusCode ?: 200) >= 400) {
-                                    previewError = "O servidor do vídeo respondeu com erro HTTP ${response?.statusCode ?: ""}."
-                                }
-                            }
-                        }
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        val html = """
-                            <!doctype html><html><head>
-                            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                            <meta name="referrer" content="strict-origin-when-cross-origin">
-                            <style>
-                              html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-                              iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-                            </style></head><body>
-                            <iframe src="$embedUrl" title="Gaplin Music video player"
-                              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                              referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-                            </body></html>
-                        """.trimIndent()
-                        // YouTube requires the Android app's registered package ID as the
-                        // HTTPS Referer in WebView integrations, not youtube.com itself.
-                        loadDataWithBaseURL(
-                            "https://com.gaplin.music/",
-                            html,
-                            "text/html",
-                            "UTF-8",
-                            null
-                        )
-                    }
+                factory = { viewContext ->
+                    LayoutInflater.from(viewContext)
+                        .inflate(R.layout.gaplin_video_player, null, false) as PlayerView
                 },
-                update = { },
+                update = { playerView ->
+                    playerView.player = activePlayer
+                },
                 modifier = Modifier.fillMaxSize()
             )
+        } else if (previewLoading) {
+            Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(30.dp))
+                Text("Preparando vídeo...", color = Color.White, fontSize = 11.sp)
+            }
         }
+
         if (previewError != null) {
             Column(
                 Modifier.align(Alignment.Center).fillMaxWidth()
+                    .padding(10.dp)
                     .background(Color(0xEE101827), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
+                    .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(previewError!!, color = Color.White, fontSize = 11.sp)
+                Text(
+                    previewError!!,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { previewError = null; reloadKey++ }) {
+                    TextButton(onClick = { retryKey++ }) {
                         Text("Tentar novamente", color = DownloadAccent)
-                    }
-                    TextButton(onClick = { previewError = null }) {
-                        Text("Fechar aviso", color = DownloadMuted)
                     }
                 }
             }
         }
+
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
