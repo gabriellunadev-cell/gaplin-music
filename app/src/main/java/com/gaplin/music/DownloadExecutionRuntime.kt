@@ -26,8 +26,9 @@ internal data class DownloadUiTask(
 )
 
 /**
- * WorkManager persists execution state. The app keeps the small display metadata
- * keyed by WorkRequest UUID because WorkInfo intentionally does not expose inputData.
+ * WorkManager is the source of truth for queued task input and execution state.
+ * SharedPreferences is read only as a migration fallback for tasks created by older
+ * versions that stored their display metadata separately.
  */
 internal object DownloadExecutionRuntime {
     const val WORK_TAG = "gaplin-download"
@@ -81,56 +82,45 @@ internal object DownloadExecutionRuntime {
             .addTag(WORK_TAG)
             .build()
 
-        val taskMetadata = JSONObject()
-            .put(KEY_URL, item.url)
-            .put(KEY_ID, item.id)
-            .put(KEY_TITLE, item.title)
-            .put(KEY_AUTHOR, item.author)
-            .put(KEY_DURATION, item.duration)
-            .put(KEY_KIND, item.kind.name)
-            .put(KEY_AUDIO_ONLY, audioOnly)
-            .put(KEY_VIDEO_HEIGHT, videoHeight)
-            .put(KEY_AUDIO_FORMAT, audioFormat)
-            .put(KEY_THUMBNAIL, item.thumbnailUrl)
-            .put(KEY_SUBTITLE, item.subtitle)
-
-        val appContext = context.applicationContext
-        val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val metadataKey = taskKey(request.id.toString())
-        check(prefs.edit().putString(metadataKey, taskMetadata.toString()).commit()) {
-            "Não foi possível salvar os detalhes da tarefa de download."
-        }
-
-        try {
-            WorkManager.getInstance(appContext)
-                .beginUniqueWork(UNIQUE_QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-                .enqueue()
-        } catch (error: Exception) {
-            prefs.edit().remove(metadataKey).apply()
-            throw error
-        }
+        // All display metadata is already durable in WorkRequest.inputData.
+        // Avoid a second persistence write that could get out of sync with WorkManager.
+        WorkManager.getInstance(context.applicationContext)
+            .beginUniqueWork(UNIQUE_QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            .enqueue()
         return request.id
     }
 
     fun toUiTask(info: WorkInfo, context: Context): DownloadUiTask {
         val workId = info.id.toString()
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val data = runCatching {
+        // Keep compatibility with queued tasks created before inputData became the
+        // canonical source for the download screen's metadata.
+        val legacy = runCatching {
             prefs.getString(taskKey(workId), null)?.let(::JSONObject)
         }.getOrNull()
+        val input = info.inputData
+        fun string(key: String): String? = input.getString(key) ?: legacy?.optString(key)?.takeIf {
+            it != "null"
+        }
+        fun boolean(key: String, default: Boolean = false): Boolean =
+            if (input.keyValueMap.containsKey(key)) input.getBoolean(key, default)
+            else legacy?.optBoolean(key, default) ?: default
+        fun integer(key: String, default: Int): Int =
+            if (input.keyValueMap.containsKey(key)) input.getInt(key, default)
+            else legacy?.optInt(key, default) ?: default
 
         val kind = runCatching {
-            RemoteMediaKind.valueOf(data?.optString(KEY_KIND).orEmpty().ifBlank { RemoteMediaKind.VIDEO.name })
+            RemoteMediaKind.valueOf(string(KEY_KIND).orEmpty().ifBlank { RemoteMediaKind.VIDEO.name })
         }.getOrDefault(RemoteMediaKind.VIDEO)
         val source = RemoteMediaResult(
-            id = data?.optString(KEY_ID).orEmpty(),
-            title = data?.optString(KEY_TITLE).orEmpty().ifBlank { "Download" },
-            author = data?.optString(KEY_AUTHOR).orEmpty(),
-            duration = data?.optString(KEY_DURATION).orEmpty(),
-            thumbnailUrl = data?.optString(KEY_THUMBNAIL)?.takeIf(String::isNotBlank),
-            url = data?.optString(KEY_URL).orEmpty(),
+            id = string(KEY_ID).orEmpty(),
+            title = string(KEY_TITLE).orEmpty().ifBlank { "Download" },
+            author = string(KEY_AUTHOR).orEmpty(),
+            duration = string(KEY_DURATION).orEmpty(),
+            thumbnailUrl = string(KEY_THUMBNAIL)?.takeIf(String::isNotBlank),
+            url = string(KEY_URL).orEmpty(),
             kind = kind,
-            subtitle = data?.optString(KEY_SUBTITLE).orEmpty()
+            subtitle = string(KEY_SUBTITLE).orEmpty()
         )
         val cancellationRequested = isCancellationRequested(context, workId)
         val stage = info.progress.getString(GaplinDownloadWorker.KEY_STAGE)
@@ -154,9 +144,9 @@ internal object DownloadExecutionRuntime {
             id = workId,
             title = source.title,
             source = source,
-            audioOnly = data?.optBoolean(KEY_AUDIO_ONLY, false) ?: false,
-            videoHeight = data?.optInt(KEY_VIDEO_HEIGHT, 1080) ?: 1080,
-            audioFormat = data?.optString(KEY_AUDIO_FORMAT).orEmpty().ifBlank { "mp3" },
+            audioOnly = boolean(KEY_AUDIO_ONLY),
+            videoHeight = integer(KEY_VIDEO_HEIGHT, 1080),
+            audioFormat = string(KEY_AUDIO_FORMAT).orEmpty().ifBlank { "mp3" },
             progress = info.progress.getFloat(GaplinDownloadWorker.KEY_PROGRESS, 0f),
             etaSeconds = info.progress.getLong(GaplinDownloadWorker.KEY_ETA, 0L),
             status = status,
