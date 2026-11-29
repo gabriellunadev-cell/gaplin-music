@@ -196,6 +196,6 @@ jobs:
           emulator-boot-timeout: 1200
           disable-linux-hw-accel: auto
           disable-animations: true
+          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
-          script: gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest
