@@ -1819,6 +1819,48 @@ private fun MusicGroupCard(
 }
 
 @Composable
+private fun SmartGenreCard(
+    genre: MusicGenreClassifier.Genre,
+    count: Int,
+    onClick: () -> Unit
+) {
+    val palette = when (genre.name) {
+        "Gospel" -> listOf(Color(0xFF34245F), Color(0xFF142C4A))
+        "Rock" -> listOf(Color(0xFF49233D), Color(0xFF1B223D))
+        "Internacional" -> listOf(Color(0xFF16465B), Color(0xFF20234D))
+        "MPB", "Bossa nova" -> listOf(Color(0xFF24544F), Color(0xFF172B45))
+        "Pagode", "Samba" -> listOf(Color(0xFF60402A), Color(0xFF282344))
+        else -> listOf(Color(0xFF302B61), Color(0xFF142C49))
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(GaplinCorners.Control)
+            .background(Brush.linearGradient(palette))
+            .border(1.dp, Violet.copy(alpha = .38f), GaplinCorners.Control)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+                .background(Color.White.copy(alpha = .09f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(genre.emoji, fontSize = 23.sp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(genre.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(genre.description, color = Color(0xFFB8C4DA), fontSize = 10.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            Text("$count faixas • atualização automática", color = Color(0xFF83D9D0), fontSize = 10.sp)
+        }
+        Icon(Icons.Default.GraphicEq, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(5.dp))
+        Icon(Icons.Default.ChevronRight, null, tint = Color.White.copy(alpha = .75f))
+    }
+}
+
+@Composable
 private fun PlaylistCard(name: String, count: Int, countLabel: String = "músicas", onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(SurfaceDark)
