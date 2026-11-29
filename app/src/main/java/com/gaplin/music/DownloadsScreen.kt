@@ -43,6 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
@@ -81,6 +86,7 @@ fun DownloadsScreen(
     var selectedSource by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedSection by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedResult by remember { mutableStateOf<RemoteMediaResult?>(null) }
+    var previewItem by remember { mutableStateOf<RemoteMediaResult?>(null) }
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
     var selectedAudioFormat by rememberSaveable { mutableStateOf("mp3") }
@@ -326,7 +332,8 @@ fun DownloadsScreen(
                     downloading = downloadInProgress,
                     onBack = { selectedResult = null },
                     onDownloadAudio = { pendingDownloadChoice = PendingDownloadChoice(detailItem, true) },
-                    onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) }
+                    onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) },
+                    onPreview = { previewItem = detailItem }
                 )
             }
             selectedSection == "Pesquisar" -> {
@@ -485,6 +492,7 @@ fun DownloadsScreen(
                             DownloadResultCard(
                                 item = item,
                                 onOpen = { selectedResult = item },
+                                onPreview = { previewItem = item },
                                 onQuickDownload = {
                                     if (item.kind != RemoteMediaKind.CHANNEL) {
                                         pendingDownloadChoice = PendingDownloadChoice(item, false)
@@ -595,6 +603,8 @@ fun DownloadsScreen(
             }
         }
     }
+
+    previewItem?.let { item -> RemoteMediaPreviewDialog(item) { previewItem = null } }
 
     pendingDownloadChoice?.let { choice ->
         AlertDialog(
@@ -707,6 +717,7 @@ private fun DownloadSummaryCard(
 private fun DownloadResultCard(
     item: RemoteMediaResult,
     onOpen: () -> Unit,
+    onPreview: () -> Unit,
     onQuickDownload: () -> Unit
 ) {
     Row(
@@ -737,12 +748,17 @@ private fun DownloadResultCard(
                 maxLines = 1
             )
         }
-        IconButton(onClick = onQuickDownload) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (item.kind != RemoteMediaKind.CHANNEL) IconButton(onClick = onPreview) {
+                Icon(Icons.Default.PlayArrow, "Reproduzir prévia", tint = DownloadGreen)
+            }
+            IconButton(onClick = onQuickDownload) {
             Icon(
                 if (item.kind == RemoteMediaKind.CHANNEL) Icons.Default.ArrowBack else Icons.Default.Download,
                 if (item.kind == RemoteMediaKind.CHANNEL) "Abrir canal" else "Baixar vídeo",
                 tint = DownloadAccent
             )
+            }
         }
     }
 }
@@ -754,7 +770,8 @@ private fun DownloadDetail(
     downloading: Boolean,
     onBack: () -> Unit,
     onDownloadAudio: () -> Unit,
-    onDownloadVideo: () -> Unit
+    onDownloadVideo: () -> Unit,
+    onPreview: () -> Unit
 ) {
     Column(
         Modifier.fillMaxWidth(),
@@ -790,6 +807,12 @@ private fun DownloadDetail(
                 icon = Icons.Default.VideoLibrary
             )
         } else {
+            OutlinedButton(onClick = onPreview, modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = GaplinCorners.Control, colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadGreen)) {
+                Icon(Icons.Default.PlayArrow, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Assistir antes de baixar", fontWeight = FontWeight.Bold)
+            }
             Button(
                 onClick = onDownloadVideo,
                 enabled = engineReady,
@@ -829,6 +852,42 @@ private fun DownloadDetail(
                 color = DownloadMuted,
                 fontSize = 10.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> Unit) {
+    val embedUrl = remember(item) {
+        val uri = android.net.Uri.parse(item.url)
+        val id = if (uri.host.orEmpty().contains("youtu.be", true)) uri.lastPathSegment else uri.getQueryParameter("v")
+        when (item.kind) {
+            RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" + android.net.Uri.encode(uri.getQueryParameter("list") ?: item.id)
+            RemoteMediaKind.VIDEO -> if (!id.isNullOrBlank()) "https://www.youtube.com/embed/${android.net.Uri.encode(id)}?autoplay=1&playsinline=1" else item.url
+            RemoteMediaKind.CHANNEL -> item.url
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(GaplinCorners.Card).background(Color(0xFF090F1D))
+            .border(1.dp, GaplinPalette.Outline, GaplinCorners.Card).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Prévia do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(item.title, color = DownloadMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, "Fechar prévia", tint = DownloadAccent) }
+            }
+            AndroidView(factory = { context -> WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                webChromeClient = WebChromeClient()
+                webViewClient = WebViewClient()
+                setBackgroundColor(android.graphics.Color.BLACK)
+                loadUrl(embedUrl)
+            } }, update = { view -> if (view.url != embedUrl) view.loadUrl(embedUrl) },
+                modifier = Modifier.fillMaxWidth().height(230.dp).clip(GaplinCorners.Control))
+            Text("A reprodução depende da disponibilidade do conteúdo e das regras da plataforma de origem.", color = DownloadMuted, fontSize = 10.sp)
         }
     }
 }
