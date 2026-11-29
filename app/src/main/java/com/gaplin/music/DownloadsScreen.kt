@@ -1001,17 +1001,40 @@ private fun DownloadDetail(
 
 @Composable
 private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> Unit) {
-    val embedUrl = remember(item) {
+    val context = LocalContext.current
+    var previewFailed by remember(item) { mutableStateOf(false) }
+    val videoId = remember(item) {
         val uri = android.net.Uri.parse(item.url)
-        val videoId = if (uri.host.orEmpty().contains("youtu.be", true)) uri.lastPathSegment else uri.getQueryParameter("v")
+        val host = uri.host.orEmpty().lowercase()
+        when {
+            host.contains("youtu.be") -> uri.lastPathSegment
+            uri.getQueryParameter("v")?.isNotBlank() == true -> uri.getQueryParameter("v")
+            else -> {
+                val segments = uri.pathSegments
+                val marker = segments.indexOfFirst { it in listOf("embed", "shorts", "live", "v") }
+                if (marker >= 0) segments.getOrNull(marker + 1) else item.id.takeIf { it.length in 8..15 }
+            }
+        }?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,}")) }
+    }
+    val embedUrl = remember(item, videoId) {
         when (item.kind) {
             RemoteMediaKind.PLAYLIST -> "https://www.youtube.com/embed/videoseries?list=" +
-                android.net.Uri.encode(uri.getQueryParameter("list") ?: item.id) + "&autoplay=1&rel=0"
-            RemoteMediaKind.VIDEO -> if (!videoId.isNullOrBlank()) {
-                "https://www.youtube.com/embed/${android.net.Uri.encode(videoId)}?autoplay=1&playsinline=1&rel=0"
-            } else item.url
+                android.net.Uri.encode(android.net.Uri.parse(item.url).getQueryParameter("list") ?: item.id) +
+                "&autoplay=1&playsinline=1&rel=0"
+            RemoteMediaKind.VIDEO -> videoId?.let {
+                "https://www.youtube.com/embed/$it?autoplay=1&playsinline=1&rel=0&enablejsapi=1"
+            } ?: item.url
             RemoteMediaKind.CHANNEL -> item.url
         }
+    }
+    val openSource = {
+        runCatching {
+            val intent = android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(item.url)
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }.onFailure { previewFailed = true }
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -1037,37 +1060,97 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
                     Icon(Icons.Default.ArrowBack, "Fechar prévia", tint = DownloadAccent)
                 }
             }
-            AndroidView(
-                factory = { context ->
-                    WebView(context).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        settings.javaScriptCanOpenWindowsAutomatically = false
-                        webChromeClient = WebChromeClient()
-                        webViewClient = WebViewClient()
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        // YouTube Error 153 is returned when an embedded-player request
-                        // has no HTTP Referer. Android WebView does not provide one by
-                        // default, so identify this app on every top-level embed request.
-                        val appReferrer = "https://${context.packageName}"
-                        loadUrl(embedUrl, mapOf("Referer" to appReferrer))
+            Box(
+                Modifier.fillMaxWidth().height(218.dp).clip(GaplinCorners.Control)
+                    .background(Color.Black)
+                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(
+                    factory = { webContext ->
+                        WebView(webContext).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.allowContentAccess = true
+                            settings.userAgentString = settings.userAgentString + " GaplinMusic/1.4.30"
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun onReceivedError(
+                                    view: WebView?,
+                                    request: android.webkit.WebResourceRequest?,
+                                    error: android.webkit.WebResourceError?
+                                ) {
+                                    if (request?.isForMainFrame == true) previewFailed = true
+                                }
+                                override fun onReceivedHttpError(
+                                    view: WebView?,
+                                    request: android.webkit.WebResourceRequest?,
+                                    errorResponse: android.webkit.WebResourceResponse?
+                                ) {
+                                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
+                                        previewFailed = true
+                                    }
+                                }
+                            }
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                            val iframeSource = when (item.kind) {
+                                RemoteMediaKind.CHANNEL -> ""
+                                else -> embedUrl
+                            }
+                            val html = if (iframeSource.isNotBlank()) {
+                                """
+                                <!doctype html>
+                                <html><head>
+                                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                                <meta name="referrer" content="origin">
+                                <style>
+                                  html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                                  iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+                                </style></head><body>
+                                <iframe src="$iframeSource" title="Gaplin YouTube Preview"
+                                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                                  referrerpolicy="origin" allowfullscreen></iframe>
+                                </body></html>
+                                """.trimIndent()
+                            } else {
+                                "<html><body style='background:#000;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100%'>Abra o conteúdo na plataforma de origem.</body></html>"
+                            }
+                            // Loading from a secure YouTube base URL gives the iframe a
+                            // real HTTPS referrer. Sending a made-up package-name referrer
+                            // was rejected by YouTube and caused a black preview / Error 153.
+                            loadDataWithBaseURL(
+                                "https://www.youtube.com/",
+                                html,
+                                "text/html",
+                                "UTF-8",
+                                null
+                            )
+                        }
+                    },
+                    update = { },
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (previewFailed) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.Info, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        Text("A prévia incorporada não foi aceita pela plataforma.", color = Color.White, fontSize = 12.sp)
+                        Text("Abra diretamente no YouTube para continuar assistindo.", color = DownloadMuted, fontSize = 10.sp)
+                        Button(onClick = openSource, colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep)) {
+                            Icon(Icons.Default.PlayArrow, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Abrir no YouTube")
+                        }
                     }
-                },
-                update = { view ->
-                    if (view.url != embedUrl) {
-                        view.loadUrl(
-                            embedUrl,
-                            mapOf("Referer" to "https://${view.context.packageName}")
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(218.dp)
-                    .clip(GaplinCorners.Control)
-                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            )
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().clip(GaplinCorners.Control)
                     .background(Color(0xFF111D30)).padding(10.dp),
@@ -1076,11 +1159,13 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
                 Icon(Icons.Default.Info, null, tint = DownloadAccent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "A prévia é reproduzida pela plataforma de origem. Feche esta janela para voltar às opções de download.",
+                    "Se a plataforma bloquear a reprodução incorporada, use “Abrir no YouTube”.",
                     color = DownloadMuted,
                     fontSize = 10.sp,
-                    lineHeight = 14.sp
+                    lineHeight = 14.sp,
+                    modifier = Modifier.weight(1f)
                 )
+                TextButton(onClick = openSource) { Text("Abrir", color = DownloadAccent) }
             }
         }
     }
