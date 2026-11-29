@@ -72,6 +72,14 @@ if [ ! -d FFmpeg ]; then
   git clone --depth 1 --branch "$FFMPEG_TAG" https://github.com/FFmpeg/FFmpeg.git FFmpeg
 fi
 cd FFmpeg
+# FFmpeg's configure script exposes its complete supported bitstream-filter set.
+# The previous curated list omitted filters required by some yt-dlp post-processing paths.
+ALL_BSFS="$(./configure --list-bsfs | paste -sd, -)"
+if [ -z "$ALL_BSFS" ]; then
+  echo "FFmpeg did not report its supported bitstream filters." >&2
+  exit 1
+fi
+
 PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --prefix="$PREFIX" \
   --target-os=android \
@@ -100,7 +108,7 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --disable-avdevice \
   --disable-postproc \
   --disable-everything \
-  --enable-bsf=aac_adtstoasc,extract_extradata,h264_mp4toannexb,hevc_mp4toannexb,mpeg4_unpack_bframes,null,setts,vp9_superframe,vp9_superframe_split \
+  --enable-bsf="$ALL_BSFS" \
   --enable-ffmpeg \
   --enable-ffprobe \
   --enable-protocol=file,pipe \
@@ -117,6 +125,15 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" ./configure \
   --extra-libs="-lm -ldl"
 
 # Check feature selection in FFmpeg's generated build configuration.
+# Fail the build if any bitstream filter advertised by this FFmpeg release was omitted.
+while IFS= read -r bsf; do
+  [ -n "$bsf" ] || continue
+  config_name="$(printf '%s' "$bsf" | tr '[:lower:]-' '[:upper:]_')"
+  if ! grep -Rqs "^CONFIG_${config_name}_BSF=yes" ffbuild/config.mak; then
+    echo "Required FFmpeg bitstream filter was not built: $bsf" >&2
+    exit 1
+  fi
+done < <(./configure --list-bsfs)
 grep -Rqs '^CONFIG_FFPROBE=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_LIBMP3LAME_ENCODER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_MOV_MUXER=yes' ffbuild/config.mak
