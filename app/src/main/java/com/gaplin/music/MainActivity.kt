@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -76,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.media3.ui.PlayerView
 import java.util.Locale
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -887,7 +890,15 @@ class MainActivity : ComponentActivity() {
                                 playing = playing,
                                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
                                 onNext = { if (player.hasNextMediaItem()) player.seekToNextMediaItem() },
-                                onOpen = { showMusicPlayer = true }
+                                onOpen = { showMusicPlayer = true },
+                                onDismiss = {
+                                    player.pause()
+                                    player.clearMediaItems()
+                                    currentAudio = null
+                                    playbackQueue = emptyList()
+                                    playing = false
+                                    showMusicPlayer = false
+                                }
                             )
                             if (showMusicPlayer && currentAudio != null) {
                                 NowPlayingDialog(
@@ -1754,9 +1765,31 @@ private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit, onNext: () -> Unit, onOpen: () -> Unit) {
+private fun MiniPlayer(
+    track: AudioTrack,
+    playing: Boolean,
+    onToggle: () -> Unit,
+    onNext: () -> Unit,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit
+) {
     Row(
-        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+        Modifier.fillMaxWidth()
+            .pointerInput(track.uri) {
+                var horizontalDrag = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        horizontalDrag += dragAmount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (abs(horizontalDrag) >= 85f) onDismiss()
+                        horizontalDrag = 0f
+                    },
+                    onDragCancel = { horizontalDrag = 0f }
+                )
+            }
+            .clip(GaplinCorners.Control)
             .background(SurfaceRaised)
             .border(1.dp, Violet.copy(alpha = .30f), GaplinCorners.Control)
             .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
