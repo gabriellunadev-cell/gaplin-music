@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
             var playlists by remember { mutableStateOf(loadPlaylists()) }
             var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
             var selectedDevicePlaylistId by remember { mutableStateOf<String?>(null) }
+            var selectedSmartGenre by remember { mutableStateOf<String?>(null) }
             var selectedContentUris by remember { mutableStateOf<Set<String>>(emptySet()) }
             var showCreatePlaylist by remember { mutableStateOf(false) }
             var newPlaylistName by remember { mutableStateOf("") }
@@ -502,13 +503,14 @@ class MainActivity : ComponentActivity() {
                                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    listOf("Músicas", "Recentemente adicionadas", "Playlists", "Pastas", "Artistas", "Álbuns").forEach { section ->
+                                    listOf("Músicas", "Recentemente adicionadas", "Mix inteligente", "Playlists", "Pastas", "Artistas", "Álbuns").forEach { section ->
                                         FilterChip(
                                             selected = musicSection == section,
                                             onClick = {
                                                 musicSection = section
                                                 selectedMusicGroup = null
                                                 selectedPlaylistId = null
+                                                selectedSmartGenre = null
                                             },
                                             label = { Text(section, fontSize = 12.sp, fontWeight = if (musicSection == section) FontWeight.SemiBold else FontWeight.Medium) },
                                             shape = RoundedCornerShape(14.dp),
@@ -571,6 +573,49 @@ class MainActivity : ComponentActivity() {
                                                 selectedUris = selectedContentUris,
                                                 onToggleSelection = ::toggleContentSelection
                                             )
+                                        }
+                                    }
+                                    "Mix inteligente" -> {
+                                        val smartGroups = remember(filtered) { MusicGenreClassifier.tracksByGenre(filtered) }
+                                        val selectedGenreTracks = selectedSmartGenre?.let { smartGroups[it].orEmpty() }
+                                        if (selectedSmartGenre != null) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(onClick = { selectedSmartGenre = null }) {
+                                                    Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
+                                                }
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(selectedSmartGenre!!, color = Color.White, fontWeight = FontWeight.Bold)
+                                                    Text("${selectedGenreTracks?.size ?: 0} faixas identificadas", color = TextMuted, fontSize = 11.sp)
+                                                }
+                                            }
+                                            AudioList(
+                                                selectedGenreTracks.orEmpty(), currentAudio, favoriteUris,
+                                                { playAudio(it, selectedGenreTracks.orEmpty()) }, ::toggleFavorite,
+                                                selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection
+                                            )
+                                        } else {
+                                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                                Text("Playlists que se organizam conforme as músicas da sua biblioteca.",
+                                                    color = TextMuted, fontSize = 11.sp)
+                                            }
+                                            LazyColumn(
+                                                verticalArrangement = Arrangement.spacedBy(9.dp),
+                                                contentPadding = PaddingValues(bottom = 16.dp)
+                                            ) {
+                                                items(
+                                                    (MusicGenreClassifier.genres.map { it.name } + "Não identificado")
+                                                        .filter { smartGroups[it].orEmpty().isNotEmpty() },
+                                                    key = { it }
+                                                ) { genreName ->
+                                                    val genre = MusicGenreClassifier.genres.firstOrNull { it.name == genreName }
+                                                        ?: MusicGenreClassifier.Genre("Não identificado", "🎧", "Gênero ainda não reconhecido")
+                                                    SmartGenreCard(genre, smartGroups[genreName].orEmpty().size) {
+                                                        selectedSmartGenre = genreName
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                     "Playlists" -> {
