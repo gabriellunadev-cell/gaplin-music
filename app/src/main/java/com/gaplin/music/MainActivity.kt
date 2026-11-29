@@ -1499,7 +1499,7 @@ private fun AudioList(
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             items(tracks, key = { it.uri.toString() }) { track ->
-                AudioRow(track, current, track.uri.toString() in favorites, track.uri.toString() in selectedUris, { onPlay(track) }, { onFavorite(track) }, { onToggleSelection(track.uri.toString()) }, { onToggleSelection(track.uri.toString()) })
+                AudioRow(track, current, track.uri.toString() in favorites, track.uri.toString() in selectedUris, { if (selectedUris.isEmpty()) onPlay(track) else onToggleSelection(track.uri.toString()) }, { onFavorite(track) }, { onToggleSelection(track.uri.toString()) }, { onToggleSelection(track.uri.toString()) })
             }
         }
     }
