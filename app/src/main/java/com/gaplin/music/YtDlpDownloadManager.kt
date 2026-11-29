@@ -458,6 +458,7 @@ class YtDlpDownloadManager(context: Context) {
                 .addOption("--fragment-retries", "5")
                 .addOption("--extractor-retries", "3")
                 .addOption("--file-access-retries", "3")
+                .addOption("--continue")
                 .addOption("--concurrent-fragments", "1")
                 .addOption("--no-overwrites")
                 .addOption("--newline")
