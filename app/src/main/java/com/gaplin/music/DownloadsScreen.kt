@@ -87,6 +87,7 @@ fun DownloadsScreen(
     var selectedSection by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedResult by remember { mutableStateOf<RemoteMediaResult?>(null) }
     var previewItem by remember { mutableStateOf<RemoteMediaResult?>(null) }
+    var previewPlaying by rememberSaveable { mutableStateOf(false) }
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
     var selectedAudioFormat by rememberSaveable { mutableStateOf("mp3") }
@@ -330,10 +331,12 @@ fun DownloadsScreen(
                     item = detailItem,
                     engineReady = engineReady,
                     downloading = downloadInProgress,
-                    onBack = { selectedResult = null },
+                    onBack = { selectedResult = null; previewPlaying = false },
                     onDownloadAudio = { pendingDownloadChoice = PendingDownloadChoice(detailItem, true) },
                     onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) },
-                    onPreview = { previewItem = detailItem }
+                    previewPlaying = previewPlaying,
+                    onPreview = { previewPlaying = true },
+                    onStopPreview = { previewPlaying = false }
                 )
             }
             selectedSection == "Pesquisar" -> {
@@ -857,7 +860,9 @@ private fun DownloadDetail(
     onBack: () -> Unit,
     onDownloadAudio: () -> Unit,
     onDownloadVideo: () -> Unit,
-    onPreview: () -> Unit
+    previewPlaying: Boolean,
+    onPreview: () -> Unit,
+    onStopPreview: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -879,8 +884,11 @@ private fun DownloadDetail(
             Box(
                 Modifier.fillMaxWidth().height(194.dp)
                     .clip(GaplinCorners.Card)
-                    .background(DownloadCardRaised)
+                    .background(Color.Black)
             ) {
+                if (previewPlaying && item.kind != RemoteMediaKind.CHANNEL) {
+                    InlineRemoteMediaPreview(item = item, onClose = onStopPreview)
+                } else {
                 AsyncImage(
                     model = item.thumbnailUrl,
                     contentDescription = "Capa de " + item.title,
@@ -903,6 +911,7 @@ private fun DownloadDetail(
                     ) {
                         Icon(Icons.Default.PlayArrow, "Assistir prévia", modifier = Modifier.size(32.dp))
                     }
+                }
                 }
                 Box(
                     Modifier.align(Alignment.BottomStart).padding(10.dp)
@@ -946,7 +955,7 @@ private fun DownloadDetail(
             ) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Assistir antes de baixar", fontWeight = FontWeight.Bold)
+                Text(if (previewPlaying) "Reprodução no quadro acima" else "Assistir antes de baixar", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onDownloadVideo,
@@ -1000,9 +1009,7 @@ private fun DownloadDetail(
 }
 
 @Composable
-private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    var previewFailed by remember(item) { mutableStateOf(false) }
+private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Unit) {
     val videoId = remember(item) {
         val uri = android.net.Uri.parse(item.url)
         val host = uri.host.orEmpty().lowercase()
@@ -1024,150 +1031,52 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
             RemoteMediaKind.VIDEO -> videoId?.let {
                 "https://www.youtube.com/embed/$it?autoplay=1&playsinline=1&rel=0&enablejsapi=1"
             } ?: item.url
-            RemoteMediaKind.CHANNEL -> item.url
+            RemoteMediaKind.CHANNEL -> ""
         }
     }
-    val openSource: () -> Unit = {
-        runCatching {
-            val intent = android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse(item.url)
-            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-        }.onFailure { previewFailed = true }
-        Unit
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
-                .background(Brush.linearGradient(listOf(Color(0xFF1B2A43), Color(0xFF0B1220))))
-                .border(1.dp, GaplinPalette.Outline, GaplinCorners.CardLarge)
-                .padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-                        .background(DownloadGreen.copy(alpha = .15f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.PlayArrow, null, tint = DownloadGreen, modifier = Modifier.size(24.dp))
-                }
-                Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Prévia do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(item.title, color = DownloadMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.ArrowBack, "Fechar prévia", tint = DownloadAccent)
-                }
-            }
-            Box(
-                Modifier.fillMaxWidth().height(218.dp).clip(GaplinCorners.Control)
-                    .background(Color.Black)
-                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control),
-                contentAlignment = Alignment.Center
-            ) {
-                AndroidView(
-                    factory = { webContext ->
-                        WebView(webContext).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            settings.javaScriptCanOpenWindowsAutomatically = true
-                            settings.allowContentAccess = true
-                            settings.userAgentString = settings.userAgentString + " GaplinMusic/1.4.30"
-                            webChromeClient = WebChromeClient()
-                            webViewClient = object : WebViewClient() {
-                                override fun onReceivedError(
-                                    view: WebView?,
-                                    request: android.webkit.WebResourceRequest?,
-                                    error: android.webkit.WebResourceError?
-                                ) {
-                                    if (request?.isForMainFrame == true) previewFailed = true
-                                }
-                                override fun onReceivedHttpError(
-                                    view: WebView?,
-                                    request: android.webkit.WebResourceRequest?,
-                                    errorResponse: android.webkit.WebResourceResponse?
-                                ) {
-                                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
-                                        previewFailed = true
-                                    }
-                                }
-                            }
-                            setBackgroundColor(android.graphics.Color.BLACK)
-                            val iframeSource = when (item.kind) {
-                                RemoteMediaKind.CHANNEL -> ""
-                                else -> embedUrl
-                            }
-                            val html = if (iframeSource.isNotBlank()) {
-                                """
-                                <!doctype html>
-                                <html><head>
-                                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                                <meta name="referrer" content="origin">
-                                <style>
-                                  html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-                                  iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-                                </style></head><body>
-                                <iframe src="$iframeSource" title="Gaplin YouTube Preview"
-                                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                                  referrerpolicy="origin" allowfullscreen></iframe>
-                                </body></html>
-                                """.trimIndent()
-                            } else {
-                                "<html><body style='background:#000;color:#fff;font-family:sans-serif;display:grid;place-items:center;height:100%'>Abra o conteúdo na plataforma de origem.</body></html>"
-                            }
-                            // Loading from a secure YouTube base URL gives the iframe a
-                            // real HTTPS referrer. Sending a made-up package-name referrer
-                            // was rejected by YouTube and caused a black preview / Error 153.
-                            loadDataWithBaseURL(
-                                "https://www.youtube.com/",
-                                html,
-                                "text/html",
-                                "UTF-8",
-                                null
-                            )
-                        }
-                    },
-                    update = { },
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (previewFailed) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Default.Info, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                        Text("A prévia incorporada não foi aceita pela plataforma.", color = Color.White, fontSize = 12.sp)
-                        Text("Abra diretamente no YouTube para continuar assistindo.", color = DownloadMuted, fontSize = 10.sp)
-                        Button(onClick = openSource, colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep)) {
-                            Icon(Icons.Default.PlayArrow, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Abrir no YouTube")
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { webContext ->
+                WebView(webContext).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.allowContentAccess = true
+                    settings.userAgentString = settings.userAgentString + " GaplinMusic/1.4.36"
+                    webChromeClient = WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                            return request?.url?.host?.let { host ->
+                                host !in setOf("www.youtube.com", "m.youtube.com", "youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "googlevideo.com", "ytimg.com", "www.google.com")
+                            } ?: false
                         }
                     }
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    val html = """
+                        <!doctype html><html><head>
+                        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                        <meta name="referrer" content="origin">
+                        <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+                        iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+                        </head><body><iframe src="$embedUrl" title="Gaplin player"
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                        referrerpolicy="origin" allowfullscreen></iframe></body></html>
+                    """.trimIndent()
+                    loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
                 }
-            }
-            Row(
-                Modifier.fillMaxWidth().clip(GaplinCorners.Control)
-                    .background(Color(0xFF111D30)).padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.Info, null, tint = DownloadAccent, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Se a plataforma bloquear a reprodução incorporada, use “Abrir no YouTube”.",
-                    color = DownloadMuted,
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = openSource) { Text("Abrir", color = DownloadAccent) }
-            }
+            },
+            update = { },
+            modifier = Modifier.fillMaxSize()
+        )
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
+                .size(32.dp).background(Color.Black.copy(alpha = .65f), RoundedCornerShape(50))
+        ) {
+            Icon(Icons.Default.ArrowBack, "Parar prévia", tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
 }
