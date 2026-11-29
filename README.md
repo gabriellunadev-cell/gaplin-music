@@ -64,3 +64,9 @@ O workflow `.github/workflows/android-build.yml` prepara os binários nativos pa
 ## Licenças
 
 Consulte `yt-dlp-runtime/README.md`, `yt-dlp-runtime/THIRD-PARTY-NOTICES.txt` e os arquivos em `yt-dlp-runtime/licenses/` para os componentes de terceiros e seus respectivos termos.
+
+
+## Gaplin Music 1.4.20
+
+- Detecta playlists de áudio e vídeo nos formatos M3U, M3U8, PLS e WPL nas pastas autorizadas.
+- Preserva a ordem dos itens e permite reproduzir playlists de vídeo em sequência.
