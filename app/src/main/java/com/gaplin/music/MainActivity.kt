@@ -621,25 +621,26 @@ class MainActivity : ComponentActivity() {
                                             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                                 Text("MIXES PARA VOCÊ", color = VioletSoft, fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                                data class SmartMix(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
                                                 val mixes = listOf(
-                                                    Triple("__mix__", "Mix para você", "Suas favoritas e seu histórico", Icons.Default.AutoAwesome),
-                                                    Triple("__top__", "Mais reproduzidas", "Faixas que você mais escuta", Icons.Default.Equalizer),
-                                                    Triple("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
-                                                    Triple("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
+                                                    SmartMix("__mix__", "Mix para você", "Suas favoritas e seu histórico", Icons.Default.AutoAwesome),
+                                                    SmartMix("__top__", "Mais reproduzidas", "Faixas que você mais escuta", Icons.Default.Equalizer),
+                                                    SmartMix("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
+                                                    SmartMix("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
                                                 )
                                                 LazyColumn(
                                                     modifier = Modifier.heightIn(max = 300.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
                                                     items(mixes, key = { it.first }) { mix ->
-                                                        MusicGroupCard(mix.second, mix.third,
+                                                        MusicGroupCard(mix.title, mix.subtitle,
                                                             when (mix.first) {
                                                                 "__top__" -> playCounts.values.sum()
                                                                 "__favorites__" -> favoriteUris.size
                                                                 "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
                                                                 else -> catalog.audio.size
-                                                            }, mix.fourth
-                                                        ) { selectedSmartGenre = mix.first }
+                                                            }, mix.icon
+                                                        ) { selectedSmartGenre = mix.id }
                                                     }
                                                 }
                                                 Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
