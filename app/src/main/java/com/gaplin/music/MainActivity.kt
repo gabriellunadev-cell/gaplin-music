@@ -1635,43 +1635,57 @@ private fun VideoRow(video: VideoEntry, selected: Boolean = false, onToggleSelec
     }
 }
 
+private object VideoArtworkCache {
+    private val cache = android.util.LruCache<String, ImageBitmap>(32)
+    private val attempted = android.util.LruCache<String, Boolean>(128)
+
+    @Synchronized fun get(key: String): ImageBitmap? = cache.get(key)
+    @Synchronized fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
+    @Synchronized fun wasAttempted(key: String): Boolean = attempted.get(key) == true
+    @Synchronized fun markAttempted(key: String) { attempted.put(key, true) }
+}
+
 @Composable
 private fun VideoArtwork(video: VideoEntry, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var artwork by remember(video.uri) { mutableStateOf<ImageBitmap?>(null) }
+    val cacheKey = remember(video.uri) { video.uri.toString() }
+    var artwork by remember(cacheKey) { mutableStateOf(VideoArtworkCache.get(cacheKey)) }
 
-    LaunchedEffect(video.uri) {
-        artwork = withContext(Dispatchers.IO) {
-            val thumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                runCatching {
-                    context.contentResolver.loadThumbnail(
-                        video.uri,
-                        Size(480, 270),
-                        CancellationSignal()
-                    )
-                }.getOrNull()
-            } else null
+    LaunchedEffect(cacheKey) {
+        if (artwork == null && !VideoArtworkCache.wasAttempted(cacheKey)) {
+            artwork = withContext(Dispatchers.IO) {
+                val thumbnail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching {
+                        context.contentResolver.loadThumbnail(
+                            video.uri,
+                            Size(480, 270),
+                            CancellationSignal()
+                        )
+                    }.getOrNull()
+                } else null
 
-            val frame = thumbnail ?: runCatching {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, video.uri)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                        retriever.getScaledFrameAtTime(
-                            1_000_000L,
-                            MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                            480,
-                            270
-                        ) ?: retriever.frameAtTime
-                    } else {
-                        retriever.frameAtTime
+                val frame = thumbnail ?: runCatching {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, video.uri)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            retriever.getScaledFrameAtTime(
+                                1_000_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                480,
+                                270
+                            ) ?: retriever.frameAtTime
+                        } else {
+                            retriever.frameAtTime
+                        }
+                    } finally {
+                        retriever.release()
                     }
-                } finally {
-                    retriever.release()
-                }
-            }.getOrNull()
+                }.getOrNull()
 
-            frame?.asImageBitmap()
+                frame?.asImageBitmap()?.also { VideoArtworkCache.put(cacheKey, it) }
+                    .also { VideoArtworkCache.markAttempted(cacheKey) }
+            }
         }
     }
 
