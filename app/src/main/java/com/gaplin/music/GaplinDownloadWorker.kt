@@ -117,7 +117,7 @@ class GaplinDownloadWorker(
                 throw CancellationException("Download cancelado.")
             }
             val message = error.message ?: "Falha ao baixar esta mídia."
-            if (runAttemptCount < 2 && isTransientFailure(message)) {
+            if (DownloadRetryPolicy.shouldRetry(message, runAttemptCount)) {
                 Result.retry()
             } else {
                 failureResult(message)
@@ -163,15 +163,6 @@ class GaplinDownloadWorker(
         "Iniciando transferência" -> "Preparando"
         "Baixando" -> "Baixando"
         else -> "Preparando"
-    }
-
-    private fun isTransientFailure(message: String): Boolean {
-        val lower = message.lowercase()
-        return listOf(
-            "timeout", "timed out", "connection reset", "connection refused",
-            "temporary failure", "network is unreachable", "http 429",
-            "http 500", "http 502", "http 503", "http 504"
-        ).any(lower::contains)
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo =
