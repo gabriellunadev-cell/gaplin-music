@@ -1027,7 +1027,7 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
             RemoteMediaKind.CHANNEL -> item.url
         }
     }
-    val openSource = {
+    val openSource: () -> Unit = {
         runCatching {
             val intent = android.content.Intent(
                 android.content.Intent.ACTION_VIEW,
@@ -1035,6 +1035,7 @@ private fun RemoteMediaPreviewDialog(item: RemoteMediaResult, onDismiss: () -> U
             ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }.onFailure { previewFailed = true }
+        Unit
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
