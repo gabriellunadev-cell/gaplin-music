@@ -564,7 +564,10 @@ class YtDlpDownloadManager(context: Context) {
                 )
             }
 
-            completedFiles.map { file -> publish(file, audioOnly) }
+            val publishedFiles = completedFiles.map { file -> publish(file, audioOnly) }
+            // Only remove resumable fragments after every output has been published.
+            jobDirectory.deleteRecursively()
+            publishedFiles
         } catch (error: Exception) {
             // Keep yt-dlp .part and fragment state for a later retry. Stale workspaces
             // are bounded by cleanupStaleTempDownloads(), which removes entries >24h.
