@@ -477,16 +477,16 @@ class MainActivity : ComponentActivity() {
                                                     .putExtra("initial_filter", ManagerFilter.AUDIO.name)
                                             )
                                         },
-                                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)
+                                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 1.dp)
                                     ) {
                                         Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Selecionar / excluir", fontSize = 11.sp)
+                                        Text("Selecionar / excluir", fontSize = 10.sp)
                                     }
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     listOf("Músicas", "Recentemente adicionadas", "Playlists", "Pastas", "Artistas", "Álbuns").forEach { section ->
                                         FilterChip(
@@ -1153,18 +1153,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TopBrand(onRefresh: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Image(
             painter = painterResource(id = R.drawable.ic_gaplin_logo),
             contentDescription = "Símbolo Gaplin Music",
-            modifier = Modifier.size(45.dp).padding(end = 5.dp)
+            modifier = Modifier.size(38.dp).padding(end = 4.dp)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("GAPLIN", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.1.sp)
-            Text("MUSIC", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
-            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 8.sp, letterSpacing = .8.sp)
+            Text("MUSIC", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp)
+            Text("SEU UNIVERSO DE MÍDIA", color = TextMuted, fontSize = 7.sp, letterSpacing = .6.sp)
         }
         Box(
             Modifier.size(40.dp).clip(RoundedCornerShape(14.dp))
@@ -1377,16 +1377,16 @@ private fun StatCard(label: String, value: String, icon: androidx.compose.ui.gra
 @Composable
 private fun ScreenHeading(title: String, subtitle: String) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.width(3.dp).height(39.dp).clip(RoundedCornerShape(4.dp))
+            Modifier.width(3.dp).height(32.dp).clip(RoundedCornerShape(4.dp))
                 .background(Brush.verticalGradient(listOf(Violet, Cyan)))
         )
         Column(Modifier.padding(start = 11.dp)) {
-            Text(title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
-            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
+            Text(subtitle, color = TextMuted, fontSize = 10.sp)
         }
     }
 }
@@ -1396,7 +1396,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
     val shape = RoundedCornerShape(15.dp)
     Box(
         Modifier.fillMaxWidth()
-            .padding(bottom = 11.dp)
+            .padding(bottom = 8.dp)
             .clip(shape)
             .background(SurfaceDark)
             .border(1.dp, GaplinPalette.Outline, shape)
@@ -1404,7 +1404,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
             placeholder = { Text("Buscar nesta biblioteca", color = TextMuted) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = VioletSoft) },
             singleLine = true,
@@ -1449,7 +1449,7 @@ private fun AudioList(
             }
         }
     } else {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             items(tracks, key = { it.uri.toString() }) { track ->
                 AudioRow(track, current, track.uri.toString() in favorites, { onPlay(track) }, { onFavorite(track) })
             }
@@ -1474,18 +1474,18 @@ private fun AudioRow(
                 color = if (isCurrent) Violet.copy(alpha = .52f) else GaplinPalette.OutlineSoft,
                 shape = GaplinCorners.Control
             )
-            .clickable(onClick = onPlay).padding(horizontal = 12.dp, vertical = 12.dp),
+            .clickable(onClick = onPlay).padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TrackArtwork(track, Modifier.size(60.dp).clip(GaplinCorners.Small))
+        TrackArtwork(track, Modifier.size(54.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
                     Text("SELECIONADA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                     Spacer(Modifier.width(5.dp))
                 }
-                Text(track.artist, color = TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (onFavorite != null) {
@@ -1712,6 +1712,16 @@ private object TrackArtworkCache {
     fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
 }
 
+private fun decodeArtworkBytes(bytes: ByteArray): android.graphics.Bitmap? {
+    if (bytes.isEmpty()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
 @Composable
 private fun TrackArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1721,41 +1731,33 @@ private fun TrackArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
     LaunchedEffect(cacheKey) {
         if (artwork == null) {
             artwork = withContext(Dispatchers.IO) {
-                track.artworkUri?.let { uri ->
-                    runCatching {
-                        val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            context.contentResolver.loadThumbnail(uri, Size(256, 256), CancellationSignal())
-                        } else {
-                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            context.contentResolver.openInputStream(uri)?.use {
-                                BitmapFactory.decodeStream(it, null, bounds)
-                            }
-                            val sample = BitmapFactory.Options().apply {
-                                inSampleSize = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / 256)
-                            }
-                            context.contentResolver.openInputStream(uri)?.use {
-                                BitmapFactory.decodeStream(it, null, sample)
-                            }
+                val embeddedBytes = runCatching {
+                    MediaMetadataRetriever().let { retriever ->
+                        try {
+                            retriever.setDataSource(context, track.uri)
+                            retriever.embeddedPicture
+                        } finally {
+                            retriever.release()
                         }
-                        bitmap?.asImageBitmap()?.also { TrackArtworkCache.put(cacheKey, it) }
-                    }.getOrNull()
-                }
+                    }
+                }.getOrNull()
+                val embeddedBitmap = embeddedBytes?.let(::decodeArtworkBytes)
+                val providerBitmap = if (embeddedBitmap == null) {
+                    track.artworkUri?.let { uri ->
+                        runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { decodeArtworkBytes(it.readBytes()) }
+                        }.getOrNull()
+                    }
+                } else null
+                (embeddedBitmap ?: providerBitmap)?.asImageBitmap()?.also { TrackArtworkCache.put(cacheKey, it) }
             }
         }
     }
 
     if (artwork != null) {
-        Image(
-            bitmap = artwork!!,
-            contentDescription = "Capa de ${track.album}",
-            modifier = modifier,
-            contentScale = ContentScale.Crop
-        )
+        Image(bitmap = artwork!!, contentDescription = "Capa de ${track.album}", modifier = modifier, contentScale = ContentScale.Crop)
     } else {
-        Box(
-            modifier.background(Brush.linearGradient(listOf(Color(0xFF48248A), Color(0xFF102A58)))),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF48248A), Color(0xFF102A58)))), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFD9C4FF), modifier = Modifier.size(25.dp))
         }
     }
