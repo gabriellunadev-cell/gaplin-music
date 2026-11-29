@@ -1006,7 +1006,6 @@ private fun DownloadDetail(
 }
 
 @Composable
-@Composable
 private fun InlineRemoteMediaPreview(item: RemoteMediaResult, onClose: () -> Unit) {
     var previewError by remember(item) { mutableStateOf<String?>(null) }
     var reloadKey by remember(item) { mutableIntStateOf(0) }
