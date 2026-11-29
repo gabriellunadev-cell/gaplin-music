@@ -241,7 +241,19 @@ class MainActivity : ComponentActivity() {
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         playing = false
-                        playbackError = "Não foi possível reproduzir este arquivo. Verifique o formato ou o acesso ao arquivo."
+                        val detail = error.cause?.localizedMessage?.takeIf { it.isNotBlank() }
+                        playbackError = when (error.errorCode) {
+                            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                            PlaybackException.ERROR_CODE_DECODING_FAILED,
+                            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
+                                "O aparelho não conseguiu decodificar este vídeo. Experimente MP4 com vídeo H.264 e áudio AAC."
+                            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+                            PlaybackException.ERROR_CODE_IO_NO_PERMISSION ->
+                                "O arquivo de vídeo não foi encontrado ou o aplicativo perdeu acesso a ele."
+                            else -> detail?.let { "Falha na reprodução: $it" }
+                                ?: "Não foi possível reproduzir este vídeo. Verifique o formato e o acesso ao arquivo."
+                        }
                     }
                 }
                 player.addListener(listener)
@@ -944,15 +956,9 @@ class MainActivity : ComponentActivity() {
                                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                                     AndroidView(
                                         factory = { context ->
-                                            PlayerView(context).apply {
+                                            (android.view.LayoutInflater.from(context)
+                                                .inflate(R.layout.gaplin_video_player, null, false) as PlayerView).apply {
                                                 player = this@MainActivity.player
-                                                useController = true
-                                                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                                                setKeepContentOnPlayerReset(true)
-                                                layoutParams = android.view.ViewGroup.LayoutParams(
-                                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                                                )
                                             }
                                         },
                                         modifier = Modifier.fillMaxSize(),
@@ -2426,14 +2432,9 @@ private fun VideoPlaybackPanel(player: Player, title: String, onClose: () -> Uni
         }
         AndroidView(
             factory = { context ->
-                PlayerView(context).apply {
+                (android.view.LayoutInflater.from(context)
+                    .inflate(R.layout.gaplin_video_player, null, false) as PlayerView).apply {
                     this.player = player
-                    useController = true
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    layoutParams = android.view.ViewGroup.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                        (context.resources.displayMetrics.widthPixels * 9f / 16f).toInt()
-                    )
                 }
             },
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),

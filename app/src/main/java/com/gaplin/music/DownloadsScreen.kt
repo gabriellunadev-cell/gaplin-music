@@ -229,7 +229,7 @@ fun DownloadsScreen(
         }.onSuccess {
             selectedResult = null
             selectedSection = "Fila"
-            downloadMessage = "Adicionado à fila persistente de downloads."
+            downloadMessage = null
         }.onFailure { error ->
             downloadMessage = error.message ?: "Não foi possível adicionar à fila."
         }
