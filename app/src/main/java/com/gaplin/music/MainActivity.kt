@@ -1708,8 +1708,11 @@ private fun MiniPlayer(track: AudioTrack, playing: Boolean, onToggle: () -> Unit
 
 private object TrackArtworkCache {
     private val cache = android.util.LruCache<String, ImageBitmap>(64)
-    fun get(key: String): ImageBitmap? = cache.get(key)
-    fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
+    private val attempted = android.util.LruCache<String, Boolean>(256)
+    @Synchronized fun get(key: String): ImageBitmap? = cache.get(key)
+    @Synchronized fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
+    @Synchronized fun wasAttempted(key: String): Boolean = attempted.get(key) == true
+    @Synchronized fun markAttempted(key: String) { attempted.put(key, true) }
 }
 
 private fun decodeArtworkBytes(bytes: ByteArray): android.graphics.Bitmap? {
@@ -1729,27 +1732,30 @@ private fun TrackArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
     var artwork by remember(cacheKey) { mutableStateOf(TrackArtworkCache.get(cacheKey)) }
 
     LaunchedEffect(cacheKey) {
-        if (artwork == null) {
+        if (artwork == null && !TrackArtworkCache.wasAttempted(cacheKey)) {
             artwork = withContext(Dispatchers.IO) {
-                val embeddedBytes = runCatching {
-                    MediaMetadataRetriever().let { retriever ->
-                        try {
-                            retriever.setDataSource(context, track.uri)
-                            retriever.embeddedPicture
-                        } finally {
-                            retriever.release()
+                val providerBitmap = track.artworkUri?.let { uri ->
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { decodeArtworkBytes(it.readBytes()) }
+                    }.getOrNull()
+                }
+                val embeddedBitmap = if (providerBitmap == null) {
+                    runCatching {
+                        MediaMetadataRetriever().let { retriever ->
+                            try {
+                                retriever.setDataSource(context, track.uri)
+                                retriever.embeddedPicture?.let(::decodeArtworkBytes)
+                            } finally {
+                                retriever.release()
+                            }
                         }
-                    }
-                }.getOrNull()
-                val embeddedBitmap = embeddedBytes?.let(::decodeArtworkBytes)
-                val providerBitmap = if (embeddedBitmap == null) {
-                    track.artworkUri?.let { uri ->
-                        runCatching {
-                            context.contentResolver.openInputStream(uri)?.use { decodeArtworkBytes(it.readBytes()) }
-                        }.getOrNull()
-                    }
+                    }.getOrNull()
                 } else null
-                (embeddedBitmap ?: providerBitmap)?.asImageBitmap()?.also { TrackArtworkCache.put(cacheKey, it) }
+                (providerBitmap ?: embeddedBitmap)?.asImageBitmap()?.also {
+                    TrackArtworkCache.put(cacheKey, it)
+                }.also {
+                    TrackArtworkCache.markAttempted(cacheKey)
+                }
             }
         }
     }
@@ -1971,6 +1977,7 @@ private fun NowPlayingDialog(
     var showSpectrumPermissionInfo by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     val spectrumHandler = remember { Handler(Looper.getMainLooper()) }
+    val spectrumUpdatePending = remember { AtomicBoolean(false) }
 
     DisposableEffect(audioSessionId, spectrumPermissionGranted) {
         spectrumData = List(AudioSpectrumCapture.BAND_COUNT) { 0f }
@@ -1983,9 +1990,10 @@ private fun NowPlayingDialog(
         } else {
             val active = AtomicBoolean(true)
             val capture = AudioSpectrumCapture(audioSessionId) { frame ->
-                if (active.get()) {
+                if (active.get() && spectrumUpdatePending.compareAndSet(false, true)) {
                     val immutableFrame = frame.toList()
                     spectrumHandler.post {
+                        spectrumUpdatePending.set(false)
                         if (active.get()) spectrumData = immutableFrame
                     }
                 }
@@ -1995,6 +2003,7 @@ private fun NowPlayingDialog(
                 active.set(false)
                 capture.close()
                 spectrumHandler.removeCallbacksAndMessages(null)
+                spectrumUpdatePending.set(false)
             }
         }
     }

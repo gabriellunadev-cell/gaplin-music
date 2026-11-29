@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import android.util.LruCache
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 
@@ -50,6 +51,18 @@ private data class EmbeddedAudioMetadata(
     val album: String?,
     val artworkUri: Uri?
 )
+
+private object EmbeddedAudioMetadataCache {
+    private val cache = object : LruCache<String, EmbeddedAudioMetadata>(256) {}
+    @Synchronized fun get(key: String): EmbeddedAudioMetadata? = cache.get(key)
+    @Synchronized fun put(key: String, value: EmbeddedAudioMetadata) { cache.put(key, value) }
+}
+
+private object MediaDurationCache {
+    private val cache = object : LruCache<String, Long>(512) {}
+    @Synchronized fun get(key: String): Long? = cache.get(key)
+    @Synchronized fun put(key: String, value: Long) { cache.put(key, value) }
+}
 
 data class MediaSnapshot(
     val audio: List<AudioTrack>,
@@ -174,7 +187,7 @@ object MediaCatalog {
                         artist = embedded.artist?.takeIf(String::isNotBlank) ?: "Artista desconhecido",
                         uri = uri,
                         folderPath = "Downloads/Gaplin Music",
-                        durationMs = readDuration(context, uri),
+                        durationMs = readDuration(context, uri, "legacy-audio-${file.name.hashCode()}-${file.lastModified()}"),
                         album = embedded.album?.takeIf(String::isNotBlank) ?: "Downloads",
                         artworkUri = embedded.artworkUri,
                         mimeType = downloadedMime(file.name),
@@ -275,7 +288,7 @@ object MediaCatalog {
                         uri = uri,
                         folderPath = "Downloads/Gaplin Music",
                         sizeBytes = file.length(),
-                        durationMs = readDuration(context, uri),
+                        durationMs = readDuration(context, uri, "legacy-video-${file.name.hashCode()}-${file.lastModified()}"),
                         mimeType = downloadedMime(file.name)
                     )
                 }
@@ -347,16 +360,19 @@ object MediaCatalog {
         )
     }
 
-    private fun readDuration(context: Context, uri: Uri): Long {
+    private fun readDuration(context: Context, uri: Uri, cacheKey: String = uri.toString()): Long {
+        MediaDurationCache.get(cacheKey)?.let { return it }
         val retriever = MediaMetadataRetriever()
-        return try {
+        val duration = try {
             retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         } catch (_: Exception) {
             0L
         } finally {
             runCatching { retriever.release() }
         }
+        MediaDurationCache.put(cacheKey, duration)
+        return duration
     }
 
     private fun downloadedMime(fileName: String): String {
@@ -462,7 +478,7 @@ object MediaCatalog {
                                 artist = embedded.artist?.takeIf(String::isNotBlank) ?: "Artista desconhecido",
                                 uri = file.uri,
                                 folderPath = folder,
-                                durationMs = readDuration(context, file.uri),
+                                durationMs = readDuration(context, file.uri, "saf-audio-${file.uri}-${modifiedSeconds}"),
                                 album = embedded.album?.takeIf(String::isNotBlank) ?: "Álbum desconhecido",
                                 artworkUri = embedded.artworkUri,
                                 dateAddedEpochSeconds = modifiedSeconds,
@@ -478,7 +494,7 @@ object MediaCatalog {
                                 uri = file.uri,
                                 folderPath = folder,
                                 folderName = folderName,
-                                durationMs = readDuration(context, file.uri),
+                                durationMs = readDuration(context, file.uri, "saf-video-${file.uri}-${modifiedSeconds}"),
                                 sizeBytes = runCatching { file.length() }.getOrDefault(0L),
                                 season = match?.groupValues?.getOrNull(1)?.toIntOrNull(),
                                 episode = match?.groupValues?.getOrNull(2)?.toIntOrNull(),
@@ -498,9 +514,14 @@ object MediaCatalog {
         uri: Uri,
         cacheKey: String
     ): EmbeddedAudioMetadata {
+        EmbeddedAudioMetadataCache.get(cacheKey)?.let { cached ->
+            val artworkStillExists = cached.artworkUri?.path?.let { File(it).isFile } ?: (cached.artworkUri == null)
+            if (artworkStillExists) return cached
+        }
+
         val directory = File(context.cacheDir, "gaplin-audio-artwork")
         val retriever = MediaMetadataRetriever()
-        return try {
+        val metadata = try {
             retriever.setDataSource(context, uri)
             val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
             val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
@@ -516,15 +537,15 @@ object MediaCatalog {
                     cached.outputStream().use { it.write(picture) }
                 }
                 Uri.fromFile(cached)
-            } else {
-                null
-            }
+            } else null
             EmbeddedAudioMetadata(title, artist, album, artworkUri)
         } catch (_: Exception) {
             EmbeddedAudioMetadata(null, null, null, null)
         } finally {
             runCatching { retriever.release() }
         }
+        EmbeddedAudioMetadataCache.put(cacheKey, metadata)
+        return metadata
     }
 
     private fun normalizePath(path: String): String =
