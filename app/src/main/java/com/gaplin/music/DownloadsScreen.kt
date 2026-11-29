@@ -30,7 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusGroup
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -92,7 +92,11 @@ fun DownloadsScreen(
             it.state == WorkInfo.State.BLOCKED ||
             it.state == WorkInfo.State.RUNNING
     }
-    val completedCount = workInfos.count { it.state == WorkInfo.State.SUCCEEDED }
+    val completedCount = workInfos.count {
+        it.state == WorkInfo.State.SUCCEEDED &&
+            !it.outputData.getBoolean("failed", false) &&
+            !it.outputData.getBoolean("cancelled", false)
+    }
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
     // The source of truth is WorkManager's persistent database, not Compose memory.
@@ -527,7 +531,7 @@ fun DownloadsScreen(
                             onClick = {
                                 DownloadExecutionRuntime.clearFinishedHistory(
                                     context,
-                                    tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado") }.map { it.id }
+                                    tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado", "Pausado") }.map { it.id }
                                 )
                             }
                         ) {
@@ -845,14 +849,14 @@ private fun DownloadTaskCard(
                 when (task.status) {
                     "Concluído" -> Icons.Default.CheckCircle
                     "Falhou" -> Icons.Default.Info
-                    "Cancelado" -> Icons.Default.History
+                    "Cancelado", "Pausado" -> Icons.Default.History
                     else -> Icons.Default.CloudDownload
                 },
                 null,
                 tint = when (task.status) {
                     "Concluído" -> DownloadGreen
                     "Falhou" -> DownloadPink
-                    "Cancelado" -> DownloadMuted
+                    "Cancelado", "Pausado" -> DownloadMuted
                     else -> DownloadAccent
                 }
             )
@@ -873,7 +877,7 @@ private fun DownloadTaskCard(
                 color = when (task.status) {
                     "Falhou" -> DownloadPink
                     "Concluído" -> DownloadGreen
-                    "Cancelado" -> DownloadMuted
+                    "Cancelado", "Pausado" -> DownloadMuted
                     "Cancelando" -> GaplinPalette.Warning
                     else -> DownloadAccent
                 },
@@ -909,7 +913,7 @@ private fun DownloadTaskCard(
         if (task.error != null) {
             Text(task.error, color = DownloadPink, fontSize = 10.sp)
         }
-        if (task.status == "Falhou" || task.status == "Cancelado") {
+        if (task.status in setOf("Falhou", "Cancelado", "Pausado")) {
                 OutlinedButton(
                     onClick = onRetry,
                     modifier = Modifier.align(Alignment.End),
