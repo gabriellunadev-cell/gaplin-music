@@ -74,7 +74,7 @@ fi
 cd FFmpeg
 # FFmpeg's configure script exposes its complete supported bitstream-filter set.
 # The previous curated list omitted filters required by some yt-dlp post-processing paths.
-ALL_BSFS="$(./configure --list-bsfs | paste -sd, -)"
+ALL_BSFS="$(bash ./configure --list-bsfs | tr -s '[:space:]' '\n' | sed '/^$/d' | paste -sd, -)"
 if [ -z "$ALL_BSFS" ]; then
   echo "FFmpeg did not report its supported bitstream filters." >&2
   exit 1
@@ -133,7 +133,7 @@ while IFS= read -r bsf; do
     echo "Required FFmpeg bitstream filter was not built: $bsf" >&2
     exit 1
   fi
-done < <(./configure --list-bsfs)
+done < <(bash ./configure --list-bsfs | tr -s '[:space:]' '\n' | sed '/^$/d')
 grep -Rqs '^CONFIG_FFPROBE=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_LIBMP3LAME_ENCODER=yes' ffbuild/config.mak
 grep -Rqs '^CONFIG_MOV_MUXER=yes' ffbuild/config.mak
