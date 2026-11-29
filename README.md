@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão atual desta branch: 1.4.14 (versionCode 31, targetSdk 36).**
+**Versão atual desta branch: 1.4.15 (versionCode 32, targetSdk 36).**
 
 ## Recursos
 
@@ -13,7 +13,7 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Equalizador e visualizador de espectro.
 - Central de downloads com seleção de qualidade, fila persistente com WorkManager, cancelamento, repetição e integração yt-dlp/FFmpeg.
 - Gerenciador de arquivos com filtros, análise SHA-256 de duplicados, cópia e exclusão autorizada pelo Android.
-- Interface híbrida renovada, com identidade visual consistente e entrada de launcher para Android TV.\n- Dados de cada tarefa de download reconstruídos diretamente do WorkManager; compatibilidade mantida com metadados legados.\n- Testes unitários cobrindo persistência dos parâmetros de download e bloqueio de links HTTP inseguros.
+- Interface híbrida renovada, com identidade visual consistente e entrada de launcher para Android TV.\n- Dados de cada tarefa de download reconstruídos diretamente do WorkManager; compatibilidade mantida com metadados legados.\n- Retomada de transferências parciais após falhas transitórias ou cancelamento manual, com arquivos temporários separados por URL, qualidade e formato.\n- Pausa do download com opção de retomada na fila.\n- Política de repetição limitada a falhas transitórias, coberta por testes unitários.\n- Navegação Android TV com grupos de foco para controle direcional e reprodução em orientação horizontal.\n- Testes unitários cobrindo persistência dos parâmetros de download e bloqueio de links HTTP inseguros.
 
 ## Compatibilidade de plataformas\n\n- Android para celulares e tablets, mantendo a experiência de toque.\n- Android TV: manifesto com entrada Leanback e banner de inicialização; a validação de navegação por controle remoto em dispositivo físico ainda é necessária antes de declarar suporte final.\n\n## Tecnologias
 
