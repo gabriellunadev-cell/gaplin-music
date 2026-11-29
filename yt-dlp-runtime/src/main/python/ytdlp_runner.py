@@ -219,6 +219,63 @@ def _progress_hook(progress_callback):
     return [hook]
 
 
+
+def resolve_stream(url, cli_flags=None):
+    """
+    Resolve one progressive A/V stream for the native Android player.
+    A combined H.264/AAC stream avoids WebView iframe rendering and the
+    separate DASH audio/video tracks which require a muxer during playback.
+    """
+    opts = _cli_to_opts(cli_flags or [])
+    opts.update({
+        'quiet': True,
+        'no_warnings': True,
+        'skip_download': True,
+        'ignoreerrors': False,
+        'noplaylist': True,
+        'retries': opts.get('retries', 2),
+        'extractor_retries': opts.get('extractor_retries', 2),
+        'socket_timeout': 25,
+        'format': (
+            'best[height<=720][vcodec^=avc1][acodec!=none]/'
+            'best[height<=720][ext=mp4][vcodec!=none][acodec!=none]/'
+            'best[height<=720][vcodec!=none][acodec!=none]'
+        ),
+    })
+    with yt_dlp.YoutubeDL(opts) as downloader:
+        info = downloader.extract_info(url, download=False)
+
+    if not info or info.get('entries') is not None:
+        raise yt_dlp.utils.DownloadError(
+            'Selecione um vídeo individual para assistir à prévia.'
+        )
+    if info.get('requested_formats'):
+        raise yt_dlp.utils.DownloadError(
+            'A fonte não ofereceu um fluxo único de vídeo e áudio compatível com a prévia.'
+        )
+
+    stream_url = info.get('url')
+    video_codec = info.get('vcodec')
+    audio_codec = info.get('acodec')
+    if not stream_url or not str(stream_url).startswith(('https://', 'http://')):
+        raise yt_dlp.utils.DownloadError('A fonte não forneceu um endereço de vídeo reproduzível.')
+    if not video_codec or video_codec == 'none' or not audio_codec or audio_codec == 'none':
+        raise yt_dlp.utils.DownloadError(
+            'A fonte não ofereceu um formato com imagem e som no mesmo fluxo.'
+        )
+
+    return json.dumps({
+        'url': stream_url,
+        'mime_type': 'video/mp4' if info.get('ext') == 'mp4' else str(info.get('mime_type') or ''),
+        'headers': info.get('http_headers') or {},
+        'title': str(info.get('title') or 'Prévia'),
+        'duration': info.get('duration'),
+        'width': info.get('width'),
+        'height': info.get('height'),
+        'video_codec': str(video_codec),
+        'audio_codec': str(audio_codec),
+    }, ensure_ascii=False)
+
 def get_version():
     try:
         ejs_version = package_version('yt-dlp-ejs')
