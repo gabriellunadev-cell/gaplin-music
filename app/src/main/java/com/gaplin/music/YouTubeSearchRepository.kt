@@ -106,7 +106,7 @@ object YouTubeSearchRepository {
                 throw IllegalStateException("O YouTube não respondeu à lista (HTTP $status). Tente novamente.")
             }
             val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            extractInitialData(html)
+            return extractInitialData(html)
         } catch (error: Exception) {
             if (error is IllegalStateException) throw error
             throw IllegalStateException("Não foi possível carregar os vídeos deste canal ou playlist: ${error.message ?: "erro de rede"}.")
