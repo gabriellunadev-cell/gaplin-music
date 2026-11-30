@@ -60,31 +60,56 @@ object YouTubeSearchRepository {
     internal suspend fun searchYouTubeHtml(query: String): List<RemoteMediaResult> = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Digite o nome de uma música, artista ou vídeo." }
-
         val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
-        val connection = (URL("https://www.youtube.com/results?search_query=$encoded&hl=pt-BR&gl=BR")
-            .openConnection() as HttpURLConnection).apply {
+        val initialData = fetchInitialData("https://www.youtube.com/results?search_query=$encoded&hl=pt-BR&gl=BR")
+        val results = mutableListOf<RemoteMediaResult>()
+        val seen = hashSetOf<String>()
+        collectRenderers(initialData, results, seen)
+        results
+    }
+
+    /**
+     * Loads playable entries from a channel's Videos page or a playlist page.
+     * Channel cards and playlistVideoRenderer entries are normalized into the same
+     * RemoteMediaResult shape used by search and the durable download queue.
+     */
+    suspend fun loadCollectionItems(collection: RemoteMediaResult): List<RemoteMediaResult> = withContext(Dispatchers.IO) {
+        require(collection.kind == RemoteMediaKind.CHANNEL || collection.kind == RemoteMediaKind.PLAYLIST) {
+            "Selecione um canal ou uma playlist para listar os vídeos."
+        }
+        val pageUrl = when (collection.kind) {
+            RemoteMediaKind.CHANNEL -> collection.url.trimEnd('/') + "/videos?view=0&sort=dd&shelf_id=0"
+            RemoteMediaKind.PLAYLIST -> collection.url
+            RemoteMediaKind.VIDEO -> error("Vídeo individual não possui uma lista de conteúdos.")
+        }
+        val initialData = fetchInitialData(pageUrl)
+        val entries = mutableListOf<RemoteMediaResult>()
+        val seen = hashSetOf<String>()
+        collectRenderers(initialData, entries, seen)
+        entries.filter { it.kind == RemoteMediaKind.VIDEO }
+    }
+
+    private fun fetchInitialData(pageUrl: String): JSONObject {
+        val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
-            readTimeout = 20_000
+            readTimeout = 25_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
             setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.7")
             setRequestProperty("Referer", "https://www.youtube.com/")
             setRequestProperty("Accept", "text/html,application/xhtml+xml")
         }
-
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
-                throw IllegalStateException("O YouTube não respondeu à pesquisa (HTTP $status). Tente novamente.")
+                throw IllegalStateException("O YouTube não respondeu à lista (HTTP $status). Tente novamente.")
             }
             val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val initialData = extractInitialData(html)
-            val results = mutableListOf<RemoteMediaResult>()
-            val seen = hashSetOf<String>()
-            collectRenderers(initialData, results, seen)
-            results
+            extractInitialData(html)
+        } catch (error: Exception) {
+            if (error is IllegalStateException) throw error
+            throw IllegalStateException("Não foi possível carregar os vídeos deste canal ou playlist: ${error.message ?: "erro de rede"}.")
         } finally {
             connection.disconnect()
         }
@@ -152,9 +177,11 @@ object YouTubeSearchRepository {
     ) {
         when (value) {
             is JSONObject -> {
-                value.optJSONObject("videoRenderer")?.let { renderer ->
-                    parseVideo(renderer)?.let { item ->
-                        if (seen.add(item.id)) output += item
+                listOf("videoRenderer", "gridVideoRenderer", "playlistVideoRenderer").forEach { rendererKey ->
+                    value.optJSONObject(rendererKey)?.let { renderer ->
+                        parseVideo(renderer)?.let { item ->
+                            if (seen.add("video:${item.id}")) output += item
+                        }
                     }
                 }
                 value.optJSONObject("playlistRenderer")?.let { renderer ->

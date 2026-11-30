@@ -243,6 +243,13 @@ class MainActivity : ComponentActivity() {
                     }
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         val mediaId = mediaItem?.mediaId ?: return
+                        if (mediaId.startsWith("remote:")) {
+                            currentAudio = null
+                            currentVideo = null
+                            playbackQueue = emptyList()
+                            videoMode = true
+                            return
+                        }
                         if (videoMode) {
                             catalog.videos.firstOrNull { it.uri.toString() == mediaId }?.let { currentVideo = it }
                         } else {
@@ -967,6 +974,23 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        }
+
+                        val remoteSessionItem = if (playerReady) {
+                            player.currentMediaItem?.takeIf { it.mediaId.startsWith("remote:") }
+                        } else null
+                        if (remoteSessionItem != null && activeTab != AppTab.DOWNLOADS) {
+                            RemoteSessionMiniBar(
+                                title = remoteSessionItem.mediaMetadata.title?.toString().orEmpty().ifBlank { "Conteúdo online" },
+                                playing = playing,
+                                onToggle = { if (player.isPlaying) player.pause() else player.play() },
+                                onOpenDownloads = { activeTab = AppTab.DOWNLOADS },
+                                onDismiss = {
+                                    player.stop()
+                                    player.clearMediaItems()
+                                    playing = false
+                                }
+                            )
                         }
 
                         if (currentVideo != null && showPlayer && !showFullscreenVideo && playerReady) {
@@ -1971,6 +1995,39 @@ private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
         }
         Text("$count itens", color = VioletSoft, fontSize = 11.sp)
         Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+    }
+}
+
+@Composable
+private fun RemoteSessionMiniBar(
+    title: String,
+    playing: Boolean,
+    onToggle: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(SurfaceRaised)
+            .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.PlayCircle, null, tint = Cyan, modifier = Modifier.size(27.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text("REPRODUÇÃO EM SEGUNDO PLANO", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onToggle) {
+            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausar" else "Continuar", tint = VioletSoft)
+        }
+        IconButton(onClick = onOpenDownloads) {
+            Icon(Icons.Default.Download, "Abrir downloads", tint = VioletSoft)
+        }
+        IconButton(onClick = onDismiss) {
+            Icon(Icons.Default.Close, "Encerrar reprodução", tint = TextMuted)
+        }
     }
 }
 

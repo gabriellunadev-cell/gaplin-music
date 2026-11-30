@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Headphones
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -45,15 +47,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import android.content.ComponentName
+import android.net.Uri
+import android.os.Bundle
 import android.view.LayoutInflater
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
@@ -69,7 +72,8 @@ private val DownloadPink = GaplinPalette.Danger
 
 private data class PendingDownloadChoice(
     val item: RemoteMediaResult,
-    val audioOnly: Boolean
+    val audioOnly: Boolean,
+    val batchItems: List<RemoteMediaResult> = emptyList()
 )
 
 @Composable
@@ -81,6 +85,25 @@ fun DownloadsScreen(
     val manager = remember { DownloadManagerProvider.get(context) }
     val workManager = remember { WorkManager.getInstance(context) }
     val scope = rememberCoroutineScope()
+    val controllerFuture = remember(context) {
+        MediaController.Builder(
+            context,
+            SessionToken(context, ComponentName(context, com.gaplin.music.playback.PlaybackService::class.java))
+        ).buildAsync()
+    }
+    var playbackController by remember { mutableStateOf<MediaController?>(null) }
+    DisposableEffect(controllerFuture) {
+        var disposed = false
+        controllerFuture.addListener({
+            val resolved = runCatching { controllerFuture.get() }.getOrNull()
+            if (!disposed) playbackController = resolved
+        }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            disposed = true
+            MediaController.releaseFuture(controllerFuture)
+            playbackController = null
+        }
+    }
     val workInfos by workManager.getWorkInfosByTagFlow(DownloadExecutionRuntime.WORK_TAG)
         .collectAsState(initial = emptyList())
 
@@ -92,7 +115,14 @@ fun DownloadsScreen(
     var selectedSource by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedSection by rememberSaveable { mutableStateOf("Pesquisar") }
     var selectedResult by remember { mutableStateOf<RemoteMediaResult?>(null) }
+    var collectionParent by remember { mutableStateOf<RemoteMediaResult?>(null) }
+    var collectionItems by remember { mutableStateOf<List<RemoteMediaResult>>(emptyList()) }
+    var collectionLoading by remember { mutableStateOf(false) }
+    var collectionError by remember { mutableStateOf<String?>(null) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedDownloadItems by remember { mutableStateOf<Map<String, RemoteMediaResult>>(emptyMap()) }
     var previewPlaying by rememberSaveable { mutableStateOf(false) }
+    var remotePlaybackPlaying by remember { mutableStateOf(false) }
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
     var selectedAudioFormat by rememberSaveable { mutableStateOf("mp3") }
@@ -115,6 +145,19 @@ fun DownloadsScreen(
     val tasks = workInfos.map { DownloadExecutionRuntime.toUiTask(it, context) }
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(playbackController) {
+        val controller = playbackController
+        if (controller == null) return@DisposableEffect onDispose { }
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                remotePlaybackPlaying = isPlaying
+            }
+        }
+        controller.addListener(listener)
+        remotePlaybackPlaying = controller.isPlaying
+        onDispose { controller.removeListener(listener) }
+    }
+
     val cookiesPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -159,6 +202,93 @@ fun DownloadsScreen(
                     downloaded = it
                     if (completedCount > 0) onLibraryRefresh()
                 }
+        }
+    }
+
+    LaunchedEffect(selectedResult?.url) {
+        val collection = selectedResult?.takeIf {
+            it.kind == RemoteMediaKind.CHANNEL || it.kind == RemoteMediaKind.PLAYLIST
+        }
+        collectionItems = emptyList()
+        collectionError = null
+        collectionLoading = collection != null
+        if (collection != null) {
+            try {
+                collectionItems = YouTubeSearchRepository.loadCollectionItems(collection)
+                if (collectionItems.isEmpty()) {
+                    collectionError = "Nenhum vídeo foi encontrado nesta página. A fonte pode exigir login ou carregar os itens dinamicamente."
+                }
+            } catch (error: Exception) {
+                collectionError = error.message ?: "Não foi possível carregar os vídeos deste canal ou playlist."
+            } finally {
+                collectionLoading = false
+            }
+        }
+    }
+
+    fun toggleDownloadSelection(item: RemoteMediaResult) {
+        if (item.kind == RemoteMediaKind.CHANNEL) return
+        selectedDownloadItems = if (item.url in selectedDownloadItems) {
+            selectedDownloadItems - item.url
+        } else {
+            selectedDownloadItems + (item.url to item)
+        }
+    }
+
+    fun requestBatchDownload(audioOnly: Boolean) {
+        val items = selectedDownloadItems.values.toList()
+        if (items.isEmpty()) {
+            downloadMessage = "Selecione pelo menos um vídeo ou playlist."
+            return
+        }
+        pendingDownloadChoice = PendingDownloadChoice(items.first(), audioOnly, items)
+    }
+
+    fun startBatchDownload(
+        items: List<RemoteMediaResult>,
+        audioOnly: Boolean,
+        videoHeight: Int = selectedVideoHeight,
+        audioFormat: String = selectedAudioFormat
+    ) {
+        if (!engineReady) {
+            downloadMessage = engineError ?: "O motor de downloads ainda está iniciando."
+            return
+        }
+        var queued = 0
+        var skipped = 0
+        val uniqueItems = DownloadBatchPolicy.orderedUnique(items)
+        uniqueItems.forEach { item ->
+            val duplicate = tasks.any { task ->
+                task.source.url == item.url &&
+                    task.audioOnly == audioOnly &&
+                    (audioOnly && task.audioFormat == audioFormat || !audioOnly && task.videoHeight == videoHeight) &&
+                    task.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
+            }
+            if (duplicate) {
+                skipped += 1
+            } else {
+                runCatching {
+                    DownloadExecutionRuntime.enqueue(
+                        context = context,
+                        item = item,
+                        audioOnly = audioOnly,
+                        videoHeight = videoHeight,
+                        audioFormat = audioFormat
+                    )
+                }.onSuccess { queued += 1 }
+                    .onFailure { skipped += 1 }
+            }
+        }
+        selectedDownloadItems = emptyMap()
+        selectionMode = false
+        selectedResult = null
+        collectionParent = null
+        previewPlaying = false
+        selectedSection = "Fila"
+        downloadMessage = when {
+            queued == 0 -> "Nenhum conteúdo novo foi adicionado. Confira duplicados e falhas."
+            skipped > 0 -> "$queued conteúdo(s) adicionado(s) à fila; $skipped ignorado(s) por duplicidade ou falha."
+            else -> "$queued conteúdo(s) adicionado(s) à fila, na ordem selecionada."
         }
     }
 
@@ -275,6 +405,44 @@ fun DownloadsScreen(
                 }
             }
         }
+        val remoteItem = playbackController?.currentMediaItem?.takeIf { it.mediaId.startsWith("remote:") }
+        if (remoteItem != null) {
+            Row(
+                Modifier.fillMaxWidth().clip(GaplinCorners.Card)
+                    .background(DownloadCardRaised)
+                    .border(1.dp, DownloadAccent.copy(alpha = .35f), GaplinCorners.Card)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.PlayArrow, null, tint = DownloadGreen)
+                Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+                    Text("REPRODUZINDO EM SEGUNDO PLANO", color = DownloadGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        remoteItem.mediaMetadata.title?.toString().orEmpty().ifBlank { "Conteúdo online" },
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = {
+                    val controller = playbackController ?: return@IconButton
+                    if (controller.isPlaying) controller.pause() else controller.play()
+                }) {
+                    Icon(
+                        if (remotePlaybackPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        if (remotePlaybackPlaying) "Pausar" else "Continuar",
+                        tint = DownloadAccent
+                    )
+                }
+                IconButton(onClick = {
+                    playbackController?.stop()
+                    playbackController?.clearMediaItems()
+                }) {
+                    Icon(Icons.Default.Close, "Encerrar reprodução", tint = DownloadMuted)
+                }
+            }
+        }
         if (tasks.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DownloadSummaryCard(
@@ -337,9 +505,34 @@ fun DownloadsScreen(
                     manager = manager,
                     engineReady = engineReady,
                     downloading = downloadInProgress,
-                    onBack = { selectedResult = null; previewPlaying = false },
+                    collectionItems = collectionItems,
+                    collectionLoading = collectionLoading,
+                    collectionError = collectionError,
+                    selectionMode = selectionMode,
+                    selectedUrls = selectedDownloadItems.keys,
+                    playbackController = playbackController,
+                    onBack = {
+                        if (collectionParent != null) {
+                            selectedResult = collectionParent
+                            collectionParent = null
+                        } else {
+                            selectedResult = null
+                        }
+                        previewPlaying = false
+                    },
                     onDownloadAudio = { pendingDownloadChoice = PendingDownloadChoice(detailItem, true) },
                     onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) },
+                    onDownloadChildAudio = { child -> pendingDownloadChoice = PendingDownloadChoice(child, true) },
+                    onDownloadChildVideo = { child -> pendingDownloadChoice = PendingDownloadChoice(child, false) },
+                    onOpenCollectionItem = { child ->
+                        collectionParent = detailItem
+                        selectedResult = child
+                        previewPlaying = false
+                    },
+                    onToggleSelectionMode = { selectionMode = !selectionMode },
+                    onToggleItemSelection = ::toggleDownloadSelection,
+                    onRequestBatchAudio = { requestBatchDownload(true) },
+                    onRequestBatchVideo = { requestBatchDownload(false) },
                     previewPlaying = previewPlaying,
                     onPreview = { previewPlaying = true },
                     onStopPreview = { previewPlaying = false }
@@ -486,7 +679,18 @@ fun DownloadsScreen(
                         Text("Pesquisando no YouTube...", color = DownloadMuted, fontSize = 13.sp)
                     }
                 } else if (results.isNotEmpty()) {
-                    Text("RESULTADOS • " + results.size, color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("RESULTADOS • " + results.size, color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
+                        TextButton(onClick = {
+                            selectionMode = !selectionMode
+                            if (!selectionMode) selectedDownloadItems = emptyMap()
+                        }) {
+                            Text(if (selectionMode) "Cancelar seleção" else "Selecionar vários", color = DownloadAccent, fontSize = 11.sp)
+                        }
+                    }
                     val visibleResults = when (selectedSource) {
                         "YouTube" -> results.filter { it.kind == RemoteMediaKind.VIDEO }
                         "Música" -> results.filter { it.kind == RemoteMediaKind.VIDEO }
@@ -498,22 +702,47 @@ fun DownloadsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         visibleResults.forEach { item ->
-                            DownloadResultCard(
-                                item = item,
-                                onOpen = { selectedResult = item },
-                                onPreview = { selectedResult = item; previewPlaying = true },
-                                onQuickAudio = {
-                                    if (item.kind != RemoteMediaKind.CHANNEL) {
-                                        pendingDownloadChoice = PendingDownloadChoice(item, true)
-                                    } else selectedResult = item
-                                },
-                                onQuickDownload = {
-                                    if (item.kind != RemoteMediaKind.CHANNEL) {
-                                        pendingDownloadChoice = PendingDownloadChoice(item, false)
-                                    } else selectedResult = item
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (selectionMode && item.kind != RemoteMediaKind.CHANNEL) {
+                                    Checkbox(
+                                        checked = item.url in selectedDownloadItems,
+                                        onCheckedChange = { toggleDownloadSelection(item) },
+                                        colors = CheckboxDefaults.colors(checkedColor = DownloadAccent, uncheckedColor = DownloadMuted)
+                                    )
                                 }
-                            )
+                                Box(Modifier.weight(1f)) {
+                                    DownloadResultCard(
+                                        item = item,
+                                        onOpen = { selectedResult = item },
+                                        onPreview = {
+                                            selectedResult = item
+                                            previewPlaying = true
+                                        },
+                                        onQuickAudio = {
+                                            if (item.kind != RemoteMediaKind.CHANNEL) {
+                                                pendingDownloadChoice = PendingDownloadChoice(item, true)
+                                            } else selectedResult = item
+                                        },
+                                        onQuickDownload = {
+                                            if (item.kind != RemoteMediaKind.CHANNEL) {
+                                                pendingDownloadChoice = PendingDownloadChoice(item, false)
+                                            } else selectedResult = item
+                                        }
+                                    )
+                                }
+                            }
                         }
+                    }
+                    if (selectionMode && selectedDownloadItems.isNotEmpty()) {
+                        DownloadBatchActions(
+                            count = selectedDownloadItems.size,
+                            onAudio = { requestBatchDownload(true) },
+                            onVideo = { requestBatchDownload(false) },
+                            onClear = { selectedDownloadItems = emptyMap() }
+                        )
                     }
                     if (visibleResults.isEmpty()) {
                         Text("Nenhum resultado nesta categoria. Escolha outra aba.", color = DownloadMuted, fontSize = 12.sp)
@@ -630,7 +859,12 @@ fun DownloadsScreen(
             textContentColor = DownloadMuted,
             title = {
                 Text(
-                    if (choice.audioOnly) "Formato e qualidade do áudio" else "Qualidade do vídeo",
+                    when {
+                        choice.batchItems.isNotEmpty() && choice.audioOnly -> "Formato para ${choice.batchItems.size} conteúdos"
+                        choice.batchItems.isNotEmpty() -> "Qualidade para ${choice.batchItems.size} conteúdos"
+                        choice.audioOnly -> "Formato e qualidade do áudio"
+                        else -> "Qualidade do vídeo"
+                    },
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -692,16 +926,25 @@ fun DownloadsScreen(
                 Button(
                     onClick = {
                         pendingDownloadChoice = null
-                        startDownload(
-                            item = choice.item,
-                            audioOnly = choice.audioOnly,
-                            videoHeight = selectedVideoHeight,
-                            audioFormat = selectedAudioFormat
-                        )
+                        if (choice.batchItems.isNotEmpty()) {
+                            startBatchDownload(
+                                items = choice.batchItems,
+                                audioOnly = choice.audioOnly,
+                                videoHeight = selectedVideoHeight,
+                                audioFormat = selectedAudioFormat
+                            )
+                        } else {
+                            startDownload(
+                                item = choice.item,
+                                audioOnly = choice.audioOnly,
+                                videoHeight = selectedVideoHeight,
+                                audioFormat = selectedAudioFormat
+                            )
+                        }
                     },
                     enabled = engineReady,
                     colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep)
-                ) { Text("Iniciar download") }
+                ) { Text(if (choice.batchItems.isNotEmpty()) "Adicionar ${choice.batchItems.size} à fila" else "Iniciar download") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDownloadChoice = null }) {
@@ -827,7 +1070,7 @@ private fun DownloadResultCard(
                 ) {
                     Icon(Icons.Default.Headphones, "Baixar áudio MP3", modifier = Modifier.size(18.dp))
                 }
-                FilledTonalIconButton(
+                if (item.kind == RemoteMediaKind.VIDEO) FilledTonalIconButton(
                     onClick = onPreview,
                     modifier = Modifier.size(36.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
@@ -862,9 +1105,22 @@ private fun DownloadDetail(
     manager: YtDlpDownloadManager,
     engineReady: Boolean,
     downloading: Boolean,
+    collectionItems: List<RemoteMediaResult>,
+    collectionLoading: Boolean,
+    collectionError: String?,
+    selectionMode: Boolean,
+    selectedUrls: Set<String>,
+    playbackController: MediaController?,
     onBack: () -> Unit,
     onDownloadAudio: () -> Unit,
     onDownloadVideo: () -> Unit,
+    onDownloadChildAudio: (RemoteMediaResult) -> Unit,
+    onDownloadChildVideo: (RemoteMediaResult) -> Unit,
+    onOpenCollectionItem: (RemoteMediaResult) -> Unit,
+    onToggleSelectionMode: () -> Unit,
+    onToggleItemSelection: (RemoteMediaResult) -> Unit,
+    onRequestBatchAudio: () -> Unit,
+    onRequestBatchVideo: () -> Unit,
     previewPlaying: Boolean,
     onPreview: () -> Unit,
     onStopPreview: () -> Unit
@@ -872,11 +1128,20 @@ private fun DownloadDetail(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, "Voltar para os resultados", tint = DownloadAccent)
+                Icon(Icons.Default.ArrowBack, "Voltar", tint = DownloadAccent)
             }
             Column(Modifier.weight(1f)) {
-                Text("Detalhes do conteúdo", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("Confira a mídia antes de salvar", color = DownloadMuted, fontSize = 10.sp)
+                Text(
+                    when (item.kind) {
+                        RemoteMediaKind.VIDEO -> "Detalhes do conteúdo"
+                        RemoteMediaKind.PLAYLIST -> "Conteúdos da playlist"
+                        RemoteMediaKind.CHANNEL -> "Vídeos do canal"
+                    },
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+                Text("Confira, reproduza ou adicione à fila", color = DownloadMuted, fontSize = 10.sp)
             }
         }
         Column(
@@ -891,32 +1156,37 @@ private fun DownloadDetail(
                     .clip(GaplinCorners.Card)
                     .background(Color.Black)
             ) {
-                if (previewPlaying && item.kind != RemoteMediaKind.CHANNEL) {
-                    InlineRemoteMediaPreview(item = item, manager = manager, onClose = onStopPreview)
-                } else {
-                AsyncImage(
-                    model = item.thumbnailUrl,
-                    contentDescription = "Capa de " + item.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
+                if (previewPlaying && item.kind == RemoteMediaKind.VIDEO) {
+                    InlineRemoteMediaPreview(
+                        item = item,
+                        manager = manager,
+                        playbackController = playbackController,
+                        onClose = onStopPreview
                     )
-                )
-                if (item.kind != RemoteMediaKind.CHANNEL) {
-                    FilledTonalIconButton(
-                        onClick = onPreview,
-                        modifier = Modifier.align(Alignment.Center).size(54.dp),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xE61A2540),
-                            contentColor = Color.White
+                } else {
+                    AsyncImage(
+                        model = item.thumbnailUrl,
+                        contentDescription = "Capa de " + item.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
                         )
-                    ) {
-                        Icon(Icons.Default.PlayArrow, "Assistir prévia", modifier = Modifier.size(32.dp))
+                    )
+                    if (item.kind == RemoteMediaKind.VIDEO) {
+                        FilledTonalIconButton(
+                            onClick = onPreview,
+                            modifier = Modifier.align(Alignment.Center).size(54.dp),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color(0xE61A2540),
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(Icons.Default.PlayArrow, "Assistir prévia", modifier = Modifier.size(32.dp))
+                        }
                     }
-                }
                 }
                 Box(
                     Modifier.align(Alignment.BottomStart).padding(10.dp)
@@ -944,13 +1214,8 @@ private fun DownloadDetail(
                 if (metadata.isNotBlank()) Text(metadata, color = DownloadAccent, fontSize = 10.sp)
             }
         }
-        if (item.kind == RemoteMediaKind.CHANNEL) {
-            EmptyDownloadState(
-                title = "Escolha um vídeo",
-                message = "A pesquisa encontrou um canal. Volte aos resultados e selecione um vídeo específico para reproduzir ou baixar.",
-                icon = Icons.Default.VideoLibrary
-            )
-        } else {
+
+        if (item.kind == RemoteMediaKind.VIDEO) {
             OutlinedButton(
                 onClick = onPreview,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -971,12 +1236,7 @@ private fun DownloadDetail(
             ) {
                 Icon(Icons.Default.Download, null)
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    if (downloading) "Adicionar à fila"
-                    else if (item.kind == RemoteMediaKind.PLAYLIST) "Baixar playlist • escolher qualidade"
-                    else "Escolher qualidade do vídeo",
-                    fontWeight = FontWeight.Bold
-                )
+                Text(if (downloading) "Adicionar à fila" else "Escolher qualidade do vídeo", fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onDownloadAudio,
@@ -989,11 +1249,118 @@ private fun DownloadDetail(
                 Spacer(Modifier.width(8.dp))
                 Text(if (downloading) "Adicionar áudio à fila" else "Escolher MP3 ou M4A")
             }
-            Text(
-                "A qualidade final depende das opções oferecidas pela fonte original.",
-                color = DownloadMuted,
-                fontSize = 10.sp
-            )
+        } else {
+            if (item.kind == RemoteMediaKind.PLAYLIST) {
+                Button(
+                    onClick = onDownloadVideo,
+                    enabled = engineReady,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = GaplinCorners.Control,
+                    colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep, contentColor = Color.White)
+                ) {
+                    Icon(Icons.Default.Download, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Adicionar playlist inteira à fila")
+                }
+                OutlinedButton(
+                    onClick = onDownloadAudio,
+                    enabled = engineReady,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = GaplinCorners.Control,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
+                ) {
+                    Icon(Icons.Default.Headphones, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Baixar áudio da playlist")
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (item.kind == RemoteMediaKind.CHANNEL) "VÍDEOS DO CANAL" else "VÍDEOS DA PLAYLIST",
+                        color = DownloadAccent,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = .8.sp
+                    )
+                    Text(
+                        when {
+                            collectionLoading -> "Carregando conteúdos..."
+                            collectionError != null -> "Não foi possível montar a lista"
+                            else -> "${collectionItems.size} vídeo(s) encontrados"
+                        },
+                        color = DownloadMuted,
+                        fontSize = 10.sp
+                    )
+                }
+                TextButton(onClick = onToggleSelectionMode) {
+                    Text(if (selectionMode) "Concluir seleção" else "Selecionar vários", color = DownloadAccent, fontSize = 11.sp)
+                }
+            }
+            when {
+                collectionLoading -> Row(
+                    Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Carregando vídeos...", color = DownloadMuted, fontSize = 12.sp)
+                }
+                collectionError != null -> EmptyDownloadState(
+                    title = "Lista indisponível",
+                    message = collectionError,
+                    icon = Icons.Default.VideoLibrary
+                )
+                collectionItems.isEmpty() -> EmptyDownloadState(
+                    title = "Nenhum vídeo encontrado",
+                    message = "A fonte não disponibilizou vídeos nesta página.",
+                    icon = Icons.Default.VideoLibrary
+                )
+                else -> Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    collectionItems.forEach { child ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (selectionMode) {
+                                Checkbox(
+                                    checked = child.url in selectedUrls,
+                                    onCheckedChange = { onToggleItemSelection(child) },
+                                    colors = CheckboxDefaults.colors(checkedColor = DownloadAccent, uncheckedColor = DownloadMuted)
+                                )
+                            }
+                            Box(Modifier.weight(1f)) {
+                                DownloadResultCard(
+                                    item = child,
+                                    onOpen = { onOpenCollectionItem(child) },
+                                    onPreview = {
+                                        onOpenCollectionItem(child)
+                                        onPreview()
+                                    },
+                                    onQuickAudio = { onDownloadChildAudio(child) },
+                                    onQuickDownload = { onDownloadChildVideo(child) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (selectionMode && selectedUrls.isNotEmpty()) {
+                DownloadBatchActions(
+                    count = selectedUrls.size,
+                    onAudio = onRequestBatchAudio,
+                    onVideo = onRequestBatchVideo,
+                    onClear = onToggleSelectionMode
+                )
+            }
         }
         Row(
             Modifier.fillMaxWidth().clip(GaplinCorners.Control)
@@ -1018,68 +1385,54 @@ private fun DownloadDetail(
 private fun InlineRemoteMediaPreview(
     item: RemoteMediaResult,
     manager: YtDlpDownloadManager,
+    playbackController: MediaController?,
     onClose: () -> Unit
 ) {
-    val context = LocalContext.current
     var previewLoading by remember(item) { mutableStateOf(true) }
     var previewError by remember(item) { mutableStateOf<String?>(null) }
     var retryKey by remember(item) { mutableIntStateOf(0) }
-    val playerState = remember(item) { mutableStateOf<ExoPlayer?>(null) }
 
-    DisposableEffect(item) {
-        onDispose {
-            playerState.value?.release()
-            playerState.value = null
+    LaunchedEffect(item, retryKey, playbackController) {
+        val controller = playbackController
+        if (controller == null) {
+            previewLoading = true
+            return@LaunchedEffect
         }
-    }
-
-    LaunchedEffect(item, retryKey) {
-        playerState.value?.release()
-        playerState.value = null
         previewLoading = true
         previewError = null
         try {
-            // Resolve a single H.264/AAC stream with yt-dlp, then render it using
-            // the same native Media3 stack used by the rest of Gaplin Music.
             val stream = manager.resolvePreviewStream(item)
-            val userAgent = stream.headers.entries
-                .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
-                ?.value
-            val requestHeaders = stream.headers.filterKeys {
-                !it.equals("User-Agent", ignoreCase = true)
+            val headerNames = ArrayList<String>()
+            val headerValues = ArrayList<String>()
+            stream.headers.forEach { (name, value) ->
+                if (name.isNotBlank() && value.isNotBlank()) {
+                    headerNames += name
+                    headerValues += value
+                }
             }
-            val httpFactory = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setUserAgent(
-                    userAgent ?: "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
-                )
-                .setDefaultRequestProperties(requestHeaders)
-
+            val requestExtras = Bundle().apply {
+                putStringArrayList(RemotePlaybackKeys.HEADER_NAMES, headerNames)
+                putStringArrayList(RemotePlaybackKeys.HEADER_VALUES, headerValues)
+            }
+            val requestMetadata = MediaItem.RequestMetadata.Builder()
+                .setMediaUri(Uri.parse(stream.url))
+                .setExtras(requestExtras)
+                .build()
             val mediaItem = MediaItem.Builder()
+                .setMediaId("remote:${item.id}")
                 .setUri(stream.url)
                 .setMimeType(stream.mimeType ?: "video/mp4")
+                .setRequestMetadata(requestMetadata)
                 .setMediaMetadata(
                     androidx.media3.common.MediaMetadata.Builder()
                         .setTitle(stream.title)
+                        .setArtist(item.author)
                         .build()
                 )
                 .build()
-
-            val mediaSource = ProgressiveMediaSource.Factory(httpFactory)
-                .createMediaSource(mediaItem)
-            val nativePlayer = ExoPlayer.Builder(context)
-                .setHandleAudioBecomingNoisy(true)
-                .build()
-            nativePlayer.addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    previewError = error.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Não foi possível decodificar o vídeo. Tente novamente ou escolha baixar o arquivo."
-                }
-            })
-            playerState.value = nativePlayer
-            nativePlayer.setMediaSource(mediaSource)
-            nativePlayer.prepare()
-            nativePlayer.playWhenReady = true
+            controller.setMediaItem(mediaItem)
+            controller.prepare()
+            controller.play()
             previewLoading = false
         } catch (error: Exception) {
             previewError = error.cause?.message ?: error.message
@@ -1089,15 +1442,14 @@ private fun InlineRemoteMediaPreview(
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        val activePlayer = playerState.value
-        if (activePlayer != null) {
+        if (playbackController != null) {
             AndroidView(
                 factory = { viewContext ->
                     LayoutInflater.from(viewContext)
                         .inflate(R.layout.gaplin_video_player, null, false) as PlayerView
                 },
                 update = { playerView ->
-                    playerView.player = activePlayer
+                    playerView.player = playbackController
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -1108,8 +1460,15 @@ private fun InlineRemoteMediaPreview(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(30.dp))
-                Text("Preparando vídeo...", color = Color.White, fontSize = 11.sp)
+                Text("Conectando ao player...", color = Color.White, fontSize = 11.sp)
             }
+        }
+
+        if (previewLoading && previewError == null && playbackController != null) {
+            CircularProgressIndicator(
+                color = DownloadAccent,
+                modifier = Modifier.align(Alignment.Center).size(30.dp)
+            )
         }
 
         if (previewError != null) {
@@ -1127,10 +1486,8 @@ private fun InlineRemoteMediaPreview(
                     fontSize = 11.sp,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { retryKey++ }) {
-                        Text("Tentar novamente", color = DownloadAccent)
-                    }
+                TextButton(onClick = { retryKey++ }) {
+                    Text("Tentar novamente", color = DownloadAccent)
                 }
             }
         }
@@ -1140,8 +1497,56 @@ private fun InlineRemoteMediaPreview(
             modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
                 .size(32.dp).background(Color.Black.copy(alpha = .65f), RoundedCornerShape(50))
         ) {
-            Icon(Icons.Default.ArrowBack, "Parar prévia", tint = Color.White, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Close, "Ocultar player; a reprodução continua em segundo plano", tint = Color.White, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun DownloadBatchActions(
+    count: Int,
+    onAudio: () -> Unit,
+    onVideo: () -> Unit,
+    onClear: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(GaplinCorners.Card)
+            .background(DownloadCardRaised)
+            .border(1.dp, DownloadAccent.copy(alpha = .35f), GaplinCorners.Card)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("$count conteúdo(s) selecionado(s)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onClear) {
+                Text("Limpar", color = DownloadMuted, fontSize = 11.sp)
+            }
+            OutlinedButton(
+                onClick = onAudio,
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 7.dp)
+            ) {
+                Icon(Icons.Default.Headphones, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Áudio", fontSize = 11.sp)
+            }
+            Button(
+                onClick = onVideo,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 7.dp)
+            ) {
+                Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Vídeos", fontSize = 11.sp)
+            }
+        }
+        Text(
+            "Os itens serão adicionados à fila na ordem selecionada. Apenas um download será executado por vez.",
+            color = DownloadMuted,
+            fontSize = 9.sp,
+            lineHeight = 13.sp
+        )
     }
 }
 
