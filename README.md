@@ -2,18 +2,19 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão desta branch: 1.4.29 (versionCode 46, targetSdk 36).**
+**Versão desta branch: 1.4.40 (versionCode 57, targetSdk 36, minSdk 24).**
 
 ## Recursos implementados
 
 - Player de áudio e vídeo com AndroidX Media3 / ExoPlayer.
-- Reprodução em segundo plano com MediaSessionService e controles de mídia do Android.
+- Reprodução em segundo plano com MediaSessionService e controles de mídia do Android; na 1.4.40 a reprodução remota continua ativa na MediaSession compartilhada enquanto downloads estão na fila, com controles compactos de reprodução em segundo plano fora da tela de Downloads.
 - Biblioteca local de música e vídeo, pastas selecionadas pelo Storage Access Framework e downloads do Gaplin.
 - Playlists, favoritos, fila de reprodução, reprodução aleatória, repetição, velocidade e temporizador de sono.
 - Equalizador com presets e ajuste individual de bandas.
 - Visualizador de espectro de áudio, com permissão de microfone solicitada separadamente.
 - Capas de áudio e miniaturas de vídeo; cache limitado para reduzir leituras repetidas e pressão de memória.
-- Central de downloads com pesquisa, prévia na plataforma de origem, escolha de qualidade/formato, fila persistente, pausa, retomada, repetição e reprodução dos arquivos concluídos.
+- Central de downloads com pesquisa, prévia nativa com o player Media3 (sem WebView), escolha de qualidade/formato, fila persistente com WorkManager, pausa, retomada, repetição e reprodução dos arquivos concluídos.
+- Downloads em lote de coleções: seleção múltipla de vídeos de canais e playlists, com ordem preservada e sem URLs duplicadas, em fila FIFO persistente.
 - yt-dlp + QuickJS-NG + FFmpeg/FFprobe integrados; MP3 e M4A para áudio.
 - Preferência por vídeo H.264/AVC e áudio AAC nos downloads para ampliar compatibilidade com players Android; formatos alternativos permanecem como fallback.
 - Gerenciador de arquivos com filtros por tipo, busca, seleção múltipla, cópia/movimentação autorizada, exclusão com confirmação do Android e identificação de duplicados por SHA-256.
@@ -22,12 +23,13 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
 ## Validação automatizada
 
-O workflow Android executa:
+O workflow Android (`.github/workflows/android-build.yml`) executa:
 - Testes unitários Kotlin.
 - Testes Python do adaptador yt-dlp.
 - Build do APK Debug.
 - Verificação dos runtimes nativos QuickJS, FFmpeg e FFprobe para ARM64 e x86_64.
-- Teste instrumentado do runtime de downloads em emulador Android.
+- Teste instrumentado do runtime de downloads em emulador Android (API 36).
+- Lint do Android (`:app:lintDebug`, não-bloqueante, com relatório publicado como artefato).
 
 ## Pontos que ainda exigem validação em dispositivo
 
@@ -39,23 +41,32 @@ O workflow Android executa:
 ## Tecnologias
 
 - Kotlin, Jetpack Compose e Material 3
-- AndroidX Media3 / ExoPlayer
+- AndroidX Media3 / ExoPlayer 1.8.0
 - yt-dlp 2026.11.23 + yt-dlp-ejs 0.8.0 + QuickJS-NG
 - FFmpeg / FFprobe / LAME
-- WorkManager para fila persistente
+- WorkManager 2.12.0 para fila persistente de downloads
+- Coil 2.7.0 para capas e miniaturas
 - Storage Access Framework e MediaStore
 
 ## Requisitos de build
 
 - JDK 17
-- Gradle 8.13
+- Gradle 8.13 (via Gradle Wrapper: `./gradlew`)
 - Android SDK Platform 36 e Build Tools 36.0.0
 - Android NDK 27.2.12479018
 - CMake 3.22.1
 - Python 3.13
 
-O projeto ainda não versiona o Gradle Wrapper. No Ubuntu, com o Gradle 8.13 instalado e os componentes Android acima disponíveis, execute:
+Guia completo de build no Ubuntu 24.04: [docs/UBUNTU_BUILD.md](docs/UBUNTU_BUILD.md).
 
 ```bash
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
+
+O APK Debug gerado fica em `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Licença
+
+Este projeto é licenciado sob a **GNU General Public License v3.0** — veja o arquivo [LICENSE](LICENSE).
+
+O APK distribuído contém o FFmpeg compilado com componentes GPL e o codificador LAME linkado estaticamente (LGPLv2). Os avisos de terceiros correspondentes estão em [yt-dlp-runtime/THIRD-PARTY-NOTICES.txt](yt-dlp-runtime/THIRD-PARTY-NOTICES.txt).
