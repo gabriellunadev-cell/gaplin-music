@@ -21,6 +21,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -149,6 +150,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // targetSdk 36 (Android 16) impõe edge-to-edge sem opt-out.
+        enableEdgeToEdge()
         connectPlaybackController()
         selectedTreeUri = getSharedPreferences("gaplin_music", MODE_PRIVATE)
             .getString("media_tree_uri", null)?.let(Uri::parse)
