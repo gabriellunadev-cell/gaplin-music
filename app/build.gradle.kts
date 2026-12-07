@@ -10,7 +10,12 @@ android {
         applicationId = "com.gaplin.music"
         minSdk = 24
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
-        targetSdk = 35
+        // Play Store exige targetSdk 36 (API 36 / Android 16) desde 31/08/2026.
+        // Com targetSdk 36 o edge-to-edge é obrigatório e sem opt-out: a
+        // MainActivity chama enableEdgeToEdge() e o Scaffold já aplica o
+        // padding dos insets do sistema. O back preditivo fica ativo por
+        // padrão; o app não sobrescreve onBackPressed()/BackHandler.
+        targetSdk = 36
         versionCode = 27
         versionName = "1.4.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -30,6 +35,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
     implementation(composeBom)
