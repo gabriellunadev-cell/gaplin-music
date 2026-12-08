@@ -169,6 +169,8 @@ class MainActivity : ComponentActivity() {
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
             var currentVideo by remember { mutableStateOf<VideoEntry?>(null) }
             var playing by remember { mutableStateOf(false) }
+            var miniPlayerPosition by remember { mutableStateOf(0L) }
+            var miniPlayerDuration by remember { mutableStateOf(0L) }
             var selectedFolder by remember { mutableStateOf<String?>(null) }
             var selectedSeries by remember { mutableStateOf<String?>(null) }
             var videoMode by remember { mutableStateOf(false) }
@@ -199,6 +201,21 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(playbackAudioSessionId) {
                 if (playbackAudioSessionId > 0) {
                     equalizerSnapshot = AudioEqualizerController.attach(this@MainActivity, playbackAudioSessionId)
+                }
+            }
+
+            // Mini player: acompanha posição/duração para a barra de progresso.
+            LaunchedEffect(playerReady, currentAudio?.uri) {
+                while (true) {
+                    if (playerReady && currentAudio != null) {
+                        miniPlayerPosition = player.currentPosition.coerceAtLeast(0L)
+                        miniPlayerDuration = (player.duration.takeIf { it > 0L }
+                            ?: currentAudio?.durationMs ?: 0L).coerceAtLeast(0L)
+                    } else {
+                        miniPlayerPosition = 0L
+                        miniPlayerDuration = 0L
+                    }
+                    delay(500)
                 }
             }
 
@@ -1011,17 +1028,12 @@ class MainActivity : ComponentActivity() {
                             MiniPlayer(
                                 track = currentAudio!!,
                                 playing = playing,
+                                positionMs = miniPlayerPosition,
+                                durationMs = miniPlayerDuration,
                                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
+                                onPrevious = { if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() },
                                 onNext = { if (player.hasNextMediaItem()) player.seekToNextMediaItem() },
-                                onOpen = { showMusicPlayer = true },
-                                onDismiss = {
-                                    player.pause()
-                                    player.clearMediaItems()
-                                    currentAudio = null
-                                    playbackQueue = emptyList()
-                                    playing = false
-                                    showMusicPlayer = false
-                                }
+                                onOpen = { showMusicPlayer = true }
                             )
                             if (showMusicPlayer && currentAudio != null) {
                                 NowPlayingDialog(
@@ -2033,46 +2045,62 @@ private fun RemoteSessionMiniBar(
 private fun MiniPlayer(
     track: AudioTrack,
     playing: Boolean,
+    positionMs: Long,
+    durationMs: Long,
     onToggle: () -> Unit,
+    onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onOpen: () -> Unit,
-    onDismiss: () -> Unit
+    onOpen: () -> Unit
 ) {
-    Row(
-        Modifier.fillMaxWidth()
-            .pointerInput(track.uri) {
-                var horizontalDrag = 0f
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { change, dragAmount ->
-                        horizontalDrag += dragAmount
-                        change.consume()
-                    },
-                    onDragEnd = {
-                        if (abs(horizontalDrag) >= 85f) onDismiss()
-                        horizontalDrag = 0f
-                    },
-                    onDragCancel = { horizontalDrag = 0f }
-                )
-            }
-            .gaplinGlass(GaplinCorners.Control)
-            .border(1.dp, Violet.copy(alpha = 0.45f), GaplinCorners.Control)
-            .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (playing) "TOCANDO AGORA" else "PAUSADO", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
-                if (playing) {
-                    Spacer(Modifier.width(5.dp))
-                    Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
+    // Swipe horizontal troca de faixa (esquerda = próxima, direita = anterior).
+    // Não há mais gesto de dispensar: o swipe antigo pausava o player, limpava
+    // a fila e anulava a faixa atual.
+    val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .pointerInput(track.uri) {
+                    var horizontalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            horizontalDrag += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (horizontalDrag <= -85f) onNext()
+                            else if (horizontalDrag >= 85f) onPrevious()
+                            horizontalDrag = 0f
+                        },
+                        onDragCancel = { horizontalDrag = 0f }
+                    )
                 }
+                .gaplinGlass(GaplinCorners.Control)
+                .border(1.dp, Violet.copy(alpha = 0.45f), GaplinCorners.Control)
+                .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (playing) "TOCANDO AGORA" else "PAUSADO", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
+                    if (playing) {
+                        Spacer(Modifier.width(5.dp))
+                        Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
+                    }
+                }
+                Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = TextMuted, fontSize = 10.sp, maxLines = 1)
             }
-            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+            IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Faixa anterior", tint = Color.White) }
+            IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = VioletSoft) }
+            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
         }
-        IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = VioletSoft) }
-        IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(50)),
+            color = GaplinPalette.AuroraViolet,
+            trackColor = SurfaceRaised
+        )
     }
 }
 
