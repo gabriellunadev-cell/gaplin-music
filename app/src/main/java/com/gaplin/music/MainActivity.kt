@@ -2404,7 +2404,7 @@ private fun NowPlayingDialog(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF111A38), Color(0xFF1A163A), Color(0xFF090D1C), Color(0xFF050812))
+                    listOf(Color(0xFF1D2C55), Color(0xFF2A1D55), Color(0xFF0D1230), Color(0xFF050812))
                 )
             )
         ) {
