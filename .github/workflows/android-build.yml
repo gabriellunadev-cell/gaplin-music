@@ -132,8 +132,8 @@ jobs:
           grep -q "yt-dlp==2026.11.23" yt-dlp-runtime/build.gradle
           grep -q "mutagen==1.48.1" yt-dlp-runtime/build.gradle
           grep -q 'targetSdk = 36' app/build.gradle.kts
-          grep -q 'versionCode = 58' app/build.gradle.kts
-          grep -q 'versionName = "1.4.41"' app/build.gradle.kts
+          grep -q 'versionCode = 59' app/build.gradle.kts
+          grep -q 'versionName = "1.4.42"' app/build.gradle.kts
 
       - name: Install and verify yt-dlp EJS Python package
         run: |
