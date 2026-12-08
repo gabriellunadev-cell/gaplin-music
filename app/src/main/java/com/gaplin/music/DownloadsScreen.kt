@@ -565,7 +565,7 @@ fun DownloadsScreen(
                     Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
                         .background(
                             Brush.linearGradient(
-                                listOf(Color(0xFF1B2B49), Color(0xFF211F3D), Color(0xFF121B30))
+                                listOf(Color(0xFF1E3059), Color(0xFF2C2152), Color(0xFF121B30))
                             )
                         )
                         .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
