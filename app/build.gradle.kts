@@ -16,7 +16,10 @@ android {
         versionName = "1.4.43"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     packaging {
         jniLibs {
             useLegacyPackaging = true

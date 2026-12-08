@@ -57,7 +57,7 @@ class YtDlpDownloadManager(context: Context) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, String>>): Boolean = size > 20
     }
     private val validationCacheLock = Any()
-    private const val VALIDATION_CACHE_TTL_MS = 10L * 60L * 1000L
+    private val VALIDATION_CACHE_TTL_MS = 10L * 60L * 1000L
 
     private val tempDirectory: File by lazy {
         File(
@@ -763,7 +763,7 @@ class YtDlpDownloadManager(context: Context) {
             if (summary.optInt("entry_count") <= 0) {
                 throw IllegalStateException("A playlist está vazia ou não possui itens acessíveis.")
             }
-            return
+            return summary
         }
 
         val audioFormats = summary.optInt("audio_formats")
