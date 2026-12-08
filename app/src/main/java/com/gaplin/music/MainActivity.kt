@@ -1377,7 +1377,7 @@ private fun TopBrand(onRefresh: () -> Unit) {
             Image(
                 painter = painterResource(id = R.drawable.ic_gaplin_logo),
                 contentDescription = "Gaplin Music",
-                modifier = Modifier.size(43.dp)
+                modifier = Modifier.size(36.dp)
             )
         }
         Column(
@@ -1386,7 +1386,7 @@ private fun TopBrand(onRefresh: () -> Unit) {
         ) {
             Text(
                 "GAPLIN",
-                color = Color(0xFFC4A1FF),
+                color = GaplinPalette.PrimarySoft,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 3.2.sp
