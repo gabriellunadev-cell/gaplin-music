@@ -592,7 +592,7 @@ class MainActivity : ComponentActivity() {
                                         emptyActionLabel = if (audioPermission) "Selecionar pasta de músicas" else "Permitir acesso às músicas"
                                     )
                                     "Recentemente adicionadas" -> {
-                                        val recentlyAdded = MusicLibraryPolicy.recentlyAdded(filtered, { it.dateAddedEpochSeconds }, { it.title })
+                                        val recentlyAdded = remember(filtered) { MusicLibraryPolicy.recentlyAdded(filtered, { it.dateAddedEpochSeconds }, { it.title }) }
                                         if (recentlyAdded.isEmpty()) {
                                             EmptyPanel(
                                                 Icons.Default.History,
@@ -615,7 +615,7 @@ class MainActivity : ComponentActivity() {
                                         val smartGroups = remember(filtered) { MusicGenreClassifier.tracksByGenre(filtered) }
                                         val selectedGenreTracks = selectedSmartGenre?.let { smartGroups[it].orEmpty() }
                                         if (selectedSmartGenre != null) {
-                                            val smartQueue = when (selectedSmartGenre) {
+                                            val smartQueue = remember(selectedSmartGenre, catalog.audio, playCounts, favoriteUris, selectedGenreTracks) { when (selectedSmartGenre) {
                                                 "__mix__" -> catalog.audio.sortedWith(
                                                     compareByDescending<AudioTrack> { playCounts[it.uri.toString()] ?: 0 }
                                                         .thenByDescending { it.uri.toString() in favoriteUris }
@@ -626,7 +626,7 @@ class MainActivity : ComponentActivity() {
                                                 "__discover__" -> catalog.audio.filter { (playCounts[it.uri.toString()] ?: 0) == 0 }
                                                     .sortedByDescending { it.dateAddedEpochSeconds }.take(60)
                                                 else -> selectedGenreTracks.orEmpty()
-                                            }
+                                            } }
                                             val smartTitle = when (selectedSmartGenre) {
                                                 "__mix__" -> "Mix para você"
                                                 "__favorites__" -> "Suas favoritas"
@@ -656,9 +656,20 @@ class MainActivity : ComponentActivity() {
                                                 SmartMix("__favorites__", "Suas favoritas", "Sua coleção marcada com coração", Icons.Default.Favorite),
                                                 SmartMix("__discover__", "Novas descobertas", "Músicas pouco ou nunca reproduzidas", Icons.Default.Explore)
                                             )
-                                            val detectedGenres = (MusicGenreClassifier.genres.map { it.name } + "Não identificado")
-                                                .filter { smartGroups[it].orEmpty().isNotEmpty() }
+                                            val detectedGenres = remember(smartGroups) {
+                                                (MusicGenreClassifier.genres.map { it.name } + "Não identificado")
+                                                    .filter { smartGroups[it].orEmpty().isNotEmpty() }
+                                            }
 
+                                            // Contagens dos mixes calculadas uma vez por mudanca na biblioteca/contagens.
+                                            val mixCounts = remember(catalog.audio, playCounts, favoriteUris) {
+                                                mapOf(
+                                                    "__mix__" to catalog.audio.size,
+                                                    "__top__" to playCounts.values.sum(),
+                                                    "__favorites__" to favoriteUris.size,
+                                                    "__discover__" to catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
+                                                )
+                                            }
                                             // Keep mixes and genres in one scroll container so the bottom section
                                             // cannot be pushed below the viewport by a nested LazyColumn.
                                             LazyColumn(
@@ -672,12 +683,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 items(mixes, key = { it.id }) { mix ->
                                                     MusicGroupCard(mix.title, mix.subtitle,
-                                                        when (mix.id) {
-                                                            "__top__" -> playCounts.values.sum()
-                                                            "__favorites__" -> favoriteUris.size
-                                                            "__discover__" -> catalog.audio.count { (playCounts[it.uri.toString()] ?: 0) == 0 }
-                                                            else -> catalog.audio.size
-                                                        }, mix.icon
+                                                        mixCounts[mix.id] ?: 0, mix.icon
                                                     ) { selectedSmartGenre = mix.id }
                                                 }
                                                 item(key = "detected-genres-title") {
@@ -711,8 +717,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                             AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                                         } else if (selectedPlaylist != null) {
-                                            val tracks = selectedPlaylist.trackUris.mapNotNull { uri ->
-                                                catalog.audio.firstOrNull { it.uri.toString() == uri }
+                                            val tracks = remember(selectedPlaylist, catalog.audio) {
+                                                selectedPlaylist.trackUris.mapNotNull { uri ->
+                                                    catalog.audio.firstOrNull { it.uri.toString() == uri }
+                                                }
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { selectedPlaylistId = null }) {
@@ -745,11 +753,15 @@ class MainActivity : ComponentActivity() {
                                             if (playlists.isEmpty() && devicePlaylists.isEmpty()) {
                                                 EmptyPanel(Icons.Default.QueueMusic, "Nenhuma playlist encontrada", "O Gaplin procura M3U, M3U8, PLS e WPL nas pastas autorizadas e nas playlists indexadas pelo Android.")
                                             }
+                                            val playlistCounts = remember(playlists, catalog.audio) {
+                                                playlists.associate { item ->
+                                                    item.id to item.trackUris.count { uri -> catalog.audio.any { it.uri.toString() == uri } }
+                                                }
+                                            }
                                             if (playlists.isNotEmpty()) {
                                                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
                                                     items(playlists, key = { it.id }) { item ->
-                                                        val count = item.trackUris.count { uri -> catalog.audio.any { it.uri.toString() == uri } }
-                                                        PlaylistCard(item.name, count) { selectedPlaylistId = item.id }
+                                                        PlaylistCard(item.name, playlistCounts[item.id] ?: 0) { selectedPlaylistId = item.id }
                                                     }
                                                 }
                                             }
@@ -768,8 +780,9 @@ class MainActivity : ComponentActivity() {
                                         } else if (groupedTracks.isEmpty()) {
                                             EmptyPanel(Icons.Default.LibraryMusic, "Nada encontrado", "Adicione músicas à biblioteca e atualize a varredura.")
                                         } else {
+                                            val sortedGroups = remember(groupedTracks) { groupedTracks.keys.sortedBy { it.lowercase() } }
                                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-                                                items(groupedTracks.keys.sortedBy { it.lowercase() }, key = { it }) { group ->
+                                                items(sortedGroups, key = { it }) { group ->
                                                     MusicGroupCard(
                                                         title = group.substringAfterLast('/'),
                                                         subtitle = group.takeIf { musicSection == "Pastas" } ?: musicSection,
@@ -789,7 +802,7 @@ class MainActivity : ComponentActivity() {
                             }
                             AppTab.FAVORITES -> {
                                 ScreenHeading(stringResource(R.string.favorites_title), "${favoriteUris.size} músicas salvas")
-                                val favorites = catalog.audio.filter { it.uri.toString() in favoriteUris }
+                                val favorites = remember(catalog.audio, favoriteUris) { catalog.audio.filter { it.uri.toString() in favoriteUris } }
                                 if (favorites.isEmpty()) EmptyPanel(
                                     Icons.Default.FavoriteBorder, stringResource(R.string.favorites_empty_title),
                                     stringResource(R.string.favorites_empty_sub)
@@ -822,14 +835,19 @@ class MainActivity : ComponentActivity() {
                                     }) { Text(stringResource(R.string.files_remove_folder), color = VioletSoft, fontSize = 11.sp) }
                                 }
                                 SearchBox(search) { search = it }
-                                val folders = catalog.folders.filter { it.contains(search, true) }
+                                val folders = remember(catalog.folders, search) { catalog.folders.filter { it.contains(search, true) } }
+                                val folderCounts = remember(catalog.audio, catalog.videos, folders) {
+                                    folders.associateWith { folder ->
+                                        catalog.audio.count { it.folderPath == folder } +
+                                            catalog.videos.count { it.folderPath == folder }
+                                    }
+                                }
                                 if (selectedFolder == null) {
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
                                         items(folders, key = { it }) { folder ->
                                             FolderCard(
                                                 path = folder,
-                                                count = catalog.audio.count { it.folderPath == folder } +
-                                                    catalog.videos.count { it.folderPath == folder },
+                                                count = folderCounts[folder] ?: 0,
                                                 onClick = { selectedFolder = folder }
                                             )
                                         }
@@ -842,8 +860,8 @@ class MainActivity : ComponentActivity() {
                                         IconButton(onClick = { selectedFolder = null }) { Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft) }
                                         Text(selectedFolder!!.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.Bold)
                                     }
-                                    val folderAudio = catalog.audio.filter { it.folderPath == selectedFolder }
-                                    val folderVideos = catalog.videos.filter { it.folderPath == selectedFolder }
+                                    val folderAudio = remember(catalog.audio, selectedFolder) { catalog.audio.filter { it.folderPath == selectedFolder } }
+                                    val folderVideos = remember(catalog.videos, selectedFolder) { catalog.videos.filter { it.folderPath == selectedFolder } }
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
                                         if (folderAudio.isNotEmpty()) item { Text(stringResource(R.string.section_music), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderAudio, key = { it.uri.toString() }) { track ->
@@ -944,13 +962,15 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 SearchBox(search) { search = it }
-                                val filtered = catalog.videos.filter {
-                                    it.title.contains(search, true) || it.seriesName.contains(search, true) ||
-                                        it.folderName.contains(search, true)
+                                val filtered = remember(catalog.videos, search) {
+                                    catalog.videos.filter {
+                                        it.title.contains(search, true) || it.seriesName.contains(search, true) ||
+                                            it.folderName.contains(search, true)
+                                    }
                                 }
-                                val episodeItems = filtered.filter { it.season != null && it.episode != null }
-                                val movieItems = filtered.filter { it.season == null || it.episode == null }
-                                val grouped = episodeItems.groupBy { it.seriesName }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                                val episodeItems = remember(filtered) { filtered.filter { it.season != null && it.episode != null } }
+                                val movieItems = remember(filtered) { filtered.filter { it.season == null || it.episode == null } }
+                                val grouped = remember(episodeItems) { episodeItems.groupBy { it.seriesName }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
                                 if (selectedSeries != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { selectedSeries = null }) {
@@ -958,9 +978,11 @@ class MainActivity : ComponentActivity() {
                                         }
                                         Text(selectedSeries!!, color = Color.White, fontWeight = FontWeight.Bold)
                                     }
-                                    val episodes = catalog.videos.filter { it.seriesName == selectedSeries }
-                                        .sortedWith(compareBy<VideoEntry> { it.season ?: 0 }.thenBy { it.episode ?: 0 }.thenBy { it.title })
-                                    val seasons = episodes.groupBy { it.season ?: 1 }.toSortedMap()
+                                    val episodes = remember(catalog.videos, selectedSeries) {
+                                        catalog.videos.filter { it.seriesName == selectedSeries }
+                                            .sortedWith(compareBy<VideoEntry> { it.season ?: 0 }.thenBy { it.episode ?: 0 }.thenBy { it.title })
+                                    }
+                                    val seasons = remember(episodes) { episodes.groupBy { it.season ?: 1 }.toSortedMap() }
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         seasons.forEach { (season, seasonEpisodes) ->
                                             item(key = "season:$season") {

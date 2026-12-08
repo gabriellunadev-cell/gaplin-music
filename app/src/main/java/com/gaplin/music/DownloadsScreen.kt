@@ -61,6 +61,8 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
@@ -1175,7 +1177,14 @@ private fun DownloadResultCard(
                 .background(DownloadCardRaised)
         ) {
             AsyncImage(
-                model = item.thumbnailUrl,
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(item.thumbnailUrl)
+                    .placeholder(R.drawable.ic_gaplin_logo)
+                    .error(R.drawable.ic_gaplin_logo)
+                    .crossfade(true)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .build(),
                 contentDescription = "Capa de " + item.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
@@ -1334,7 +1343,14 @@ private fun DownloadDetail(
                     )
                 } else {
                     AsyncImage(
-                        model = item.thumbnailUrl,
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(item.thumbnailUrl)
+                            .placeholder(R.drawable.ic_gaplin_logo)
+                            .error(R.drawable.ic_gaplin_logo)
+                            .crossfade(true)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .memoryCachePolicy(CachePolicy.ENABLED)
+                            .build(),
                         contentDescription = "Capa de " + item.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
