@@ -15,8 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -42,7 +46,48 @@ internal object GaplinPalette {
     val Positive = Color(0xFF57D6A5)
     val Warning = Color(0xFFF4C46B)
     val Danger = Color(0xFFF17DA4)
+
+    // Aurora — tons futuristas (ciano → violeta → rosa) da nova identidade visual.
+    // Os três já apareciam na moldura da capa do player; agora são o gradiente assinatura do app.
+    val AuroraCyan = Color(0xFF3DE5FF)
+    val AuroraViolet = Color(0xFF8A62FF)
+    val AuroraPink = Color(0xFFFF62B8)
+
+    // Vidro fosco — véu branco translúcido sobre superfícies escuras (mini player, navegação, chips).
+    val GlassSurface = Color(0x14FFFFFF)
+    val GlassBorder = Color(0x1FFFFFFF)
+    // Barra de navegação 90% opaca: o conteúdo rola por baixo e o vidro aparece.
+    val NavigationGlass = Color(0xE60B1223)
 }
+
+/** Gradientes da identidade "Aurora" do Gaplin. */
+internal object GaplinGradients {
+    /** Gradiente assinatura: ciano → violeta → rosa. */
+    val Aurora = listOf(
+        GaplinPalette.AuroraCyan,
+        GaplinPalette.AuroraViolet,
+        GaplinPalette.AuroraPink
+    )
+
+    fun auroraBrush(): Brush = Brush.linearGradient(Aurora)
+
+    /** Fundo do player em tela cheia: azul-violeta profundo com brilho aurora. */
+    fun playerBackground(): Brush = Brush.verticalGradient(
+        listOf(Color(0xFF1D2C55), Color(0xFF2A1D55), Color(0xFF0D1230), Color(0xFF050812))
+    )
+
+    /** Cartões de destaque (busca/Downloads): azul profundo com violeta. */
+    fun heroCard(): Brush = Brush.linearGradient(
+        listOf(Color(0xFF1E3059), Color(0xFF2C2152), Color(0xFF121B30))
+    )
+}
+
+/** Superfície de vidro fosco: véu translúcido + borda clara, por cima do conteúdo. */
+internal fun Modifier.gaplinGlass(shape: Shape = GaplinCorners.Control): Modifier =
+    this
+        .clip(shape)
+        .background(GaplinPalette.GlassSurface)
+        .border(1.dp, GaplinPalette.GlassBorder, shape)
 
 internal object GaplinCorners {
     val Card = RoundedCornerShape(20.dp)
@@ -64,6 +109,25 @@ internal fun GaplinEyebrow(
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.45.sp
+    )
+}
+
+/** Título com gradiente aurora — usar com parcimônia (marca e títulos de seção). */
+@Composable
+internal fun GaplinGradientTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 20.sp,
+    fontWeight: FontWeight = FontWeight.Bold
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = TextStyle(
+            brush = Brush.linearGradient(GaplinGradients.Aurora),
+            fontSize = fontSize,
+            fontWeight = fontWeight
+        )
     )
 }
 
