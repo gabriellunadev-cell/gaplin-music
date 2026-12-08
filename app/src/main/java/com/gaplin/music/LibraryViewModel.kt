@@ -88,7 +88,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun refreshFromDatabase() {
         refreshFavorites()
         _playlists.value = database.playlistDao().getAll().map { entity ->
-            LocalPlaylist(entity.id, entity.name, parseTrackUris(entity.trackUrisJson))
+            LocalPlaylist(entity.id, entity.name, LibraryMigrationParsing.parseTrackUris(entity.trackUrisJson))
         }
     }
 
@@ -101,7 +101,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         favorites.forEach { database.favoriteDao().insert(FavoriteEntity(it)) }
 
         val playlistsRaw = legacy.getString("playlists", "[]") ?: "[]"
-        val playlists = parseLegacyPlaylists(playlistsRaw)
+        val playlists = LibraryMigrationParsing.parseLegacyPlaylists(playlistsRaw)
         if (playlists.isNotEmpty()) {
             database.playlistDao().upsertAll(playlists.map { playlist ->
                 PlaylistEntity(playlist.id, playlist.name, JSONArray(playlist.trackUris).toString())
@@ -114,26 +114,4 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         legacy.edit().remove("favorites").remove("playlists").remove("play_counts").apply()
     }
 
-    private fun parseTrackUris(json: String): List<String> =
-        runCatching {
-            val array = JSONArray(json)
-            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
-        }.getOrDefault(emptyList())
-
-    private fun parseLegacyPlaylists(raw: String): List<LocalPlaylist> =
-        runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val tracks = item.optJSONArray("tracks") ?: JSONArray()
-                    val uris = (0 until tracks.length())
-                        .map { tracks.optString(it) }
-                        .filter { it.isNotBlank() }
-                    val id = item.optString("id")
-                    val name = item.optString("name")
-                    if (id.isNotBlank() && name.isNotBlank()) add(LocalPlaylist(id, name, uris))
-                }
-            }
-        }.getOrDefault(emptyList())
 }
