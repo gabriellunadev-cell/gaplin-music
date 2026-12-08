@@ -68,6 +68,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.MediaMetadata
@@ -84,8 +85,6 @@ import kotlinx.coroutines.withContext
 import androidx.media3.ui.PlayerView
 import java.util.Locale
 import kotlin.math.abs
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 private val Bg = GaplinPalette.Background
@@ -96,7 +95,6 @@ private val VioletSoft = GaplinPalette.PrimarySoft
 private val Cyan = GaplinPalette.Secondary
 private val TextMuted = GaplinPalette.TextSecondary
 
-private data class LocalPlaylist(val id: String, val name: String, val trackUris: List<String>)
 
 private enum class AppTab(val label: String) {
     HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre")
@@ -162,12 +160,13 @@ class MainActivity : ComponentActivity() {
         val isTvDevice = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
         setContent {
+            val libraryViewModel: LibraryViewModel = viewModel()
             val libraryRepository = remember { MediaLibraryRepository(this@MainActivity) }
             var catalog by remember { mutableStateOf(MediaSnapshot(emptyList(), emptyList())) }
             var activeTab by remember { mutableStateOf(AppTab.MUSIC) }
             var search by remember { mutableStateOf("") }
-            var favoriteUris by remember { mutableStateOf(loadFavorites()) }
-            var playCounts by remember { mutableStateOf(loadPlayCounts()) }
+            val favoriteUris by libraryViewModel.favoriteUris.collectAsState()
+            val playCounts by libraryViewModel.playCounts.collectAsState()
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
             var currentVideo by remember { mutableStateOf<VideoEntry?>(null) }
             var playing by remember { mutableStateOf(false) }
@@ -181,7 +180,7 @@ class MainActivity : ComponentActivity() {
             var showMusicPlayer by remember { mutableStateOf(false) }
             var musicSection by remember { mutableStateOf("Músicas") }
             var selectedMusicGroup by remember { mutableStateOf<String?>(null) }
-            var playlists by remember { mutableStateOf(loadPlaylists()) }
+            val playlists by libraryViewModel.playlists.collectAsState()
             var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
             var selectedDevicePlaylistId by remember { mutableStateOf<String?>(null) }
             var selectedSmartGenre by remember { mutableStateOf<String?>(null) }
@@ -234,7 +233,7 @@ class MainActivity : ComponentActivity() {
                             forceRefresh = forceRefresh
                         )
                         catalog = snapshot
-                        favoriteUris = loadFavorites()
+                        libraryViewModel.refreshFavorites()
                     } catch (_: SecurityException) {
                         scanError = "O acesso a uma pasta foi revogado. Selecione a pasta novamente."
                     } catch (_: Exception) {
@@ -304,8 +303,7 @@ class MainActivity : ComponentActivity() {
             }
 
             fun persistPlaylists(updated: List<LocalPlaylist>) {
-                playlists = updated
-                savePlaylists(updated)
+                libraryViewModel.updatePlaylists(updated)
             }
 
             fun createPlaylist(name: String, initialTrack: AudioTrack? = null) {
@@ -332,20 +330,12 @@ class MainActivity : ComponentActivity() {
             }
 
             fun toggleFavorite(track: AudioTrack) {
-                favoriteUris = if (track.uri.toString() in favoriteUris) {
-                    favoriteUris - track.uri.toString()
-                } else {
-                    favoriteUris + track.uri.toString()
-                }
-                getSharedPreferences("gaplin_music", MODE_PRIVATE).edit()
-                    .putStringSet("favorites", favoriteUris).apply()
+                libraryViewModel.toggleFavorite(track.uri.toString())
             }
 
             fun playAudio(track: AudioTrack, sourceQueue: List<AudioTrack> = catalog.audio) {
                 val key = track.uri.toString()
-                playCounts = (playCounts + (key to ((playCounts[key] ?: 0) + 1))).toList()
-                    .takeLast(500).toMap()
-                savePlayCounts(playCounts)
+                libraryViewModel.recordPlay(key)
                 currentAudio = track
                 currentVideo = null
                 videoMode = false
@@ -1325,65 +1315,6 @@ class MainActivity : ComponentActivity() {
         if (permissions.isNotEmpty()) permissionLauncher.launch(permissions)
     }
 
-    private fun loadPlaylists(): List<LocalPlaylist> {
-        val raw = getSharedPreferences("gaplin_music", MODE_PRIVATE).getString("playlists", "[]") ?: "[]"
-        return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val tracks = item.optJSONArray("tracks") ?: JSONArray()
-                    val uris = (0 until tracks.length())
-                        .map { tracks.optString(it) }
-                        .filter { it.isNotBlank() }
-                    val id = item.optString("id")
-                    val name = item.optString("name")
-                    if (id.isNotBlank() && name.isNotBlank()) add(LocalPlaylist(id, name, uris))
-                }
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun savePlaylists(playlists: List<LocalPlaylist>) {
-        val array = JSONArray()
-        playlists.forEach { playlist ->
-            array.put(
-                JSONObject()
-                    .put("id", playlist.id)
-                    .put("name", playlist.name)
-                    .put("tracks", JSONArray(playlist.trackUris))
-            )
-        }
-        getSharedPreferences("gaplin_music", MODE_PRIVATE).edit()
-            .putString("playlists", array.toString())
-            .apply()
-    }
-
-    private fun loadFavorites(): Set<String> =
-        getSharedPreferences("gaplin_music", MODE_PRIVATE)
-            .getStringSet("favorites", emptySet())?.toSet() ?: emptySet()
-
-    private fun loadPlayCounts(): Map<String, Int> {
-        val raw = getSharedPreferences("gaplin_music", MODE_PRIVATE)
-            .getString("play_counts", "{}") ?: "{}"
-        return runCatching {
-            val json = JSONObject(raw)
-            buildMap {
-                val keys = json.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    put(key, json.optInt(key, 0).coerceAtLeast(0))
-                }
-            }
-        }.getOrDefault(emptyMap())
-    }
-
-    private fun savePlayCounts(counts: Map<String, Int>) {
-        val json = JSONObject()
-        counts.forEach { (uri, count) -> json.put(uri, count) }
-        getSharedPreferences("gaplin_music", MODE_PRIVATE).edit()
-            .putString("play_counts", json.toString()).apply()
-    }
 
 
     override fun onResume() {
