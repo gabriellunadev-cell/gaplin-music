@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão desta branch: 1.4.41 (versionCode 58, targetSdk 36, minSdk 24).**
+**Versão desta branch: 1.4.42 (versionCode 59, targetSdk 36, minSdk 24).**
 
 ## Recursos implementados
 
@@ -22,6 +22,7 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Identidade Gaplin renovada no cabeçalho do app e nos ícones adaptativos do launcher, incluindo versão monocromática.
 - Identidade visual "Aurora" (1.4.41): vidro fosco na navegação e no mini player, gradiente aurora ciano → violeta → rosa e fundo do player com brilho aurora.
 - Busca e download mais robustos (1.4.41): busca antiga não sobrescreve busca nova, download já baixado não duplica arquivo, mensagem clara de disco cheio, retry de conexões abortadas e mapeamento de tarefas memorizado para abas mais leves.
+- Vitrine profissional (1.4.42, Lote 1): tokens Aurora aplicados nas telas (fundo do player, cartão hero, cartão de busca, vidro do mini player e título em gradiente), nova logo Aurora, mini player com barra de progresso, botão de faixa anterior e swipe para trocar de faixa (o gesto que parava tudo foi removido), tela Sobre/Licenças com versão e avisos de terceiros, textos principais em `res/values/` com tema escuro, e acessibilidade (descrição em todos os ícones, textos mínimos de 11 sp, contraste corrigido e alvos de toque de 48 dp).
 
 ## Validação automatizada
 
