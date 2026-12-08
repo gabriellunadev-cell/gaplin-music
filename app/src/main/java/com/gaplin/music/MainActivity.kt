@@ -1497,19 +1497,14 @@ private fun HomeScreen(
         item {
             Box(
                 Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF1A2B4C), Color(0xFF20203E), Color(0xFF111A2F))
-                        )
-                    )
+                    .background(GaplinGradients.heroCard())
                     .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GaplinStatusPill("Biblioteca local", GaplinPalette.Secondary)
-                    Text(
+                    GaplinGradientTitle(
                         "Seu entretenimento.\nDo seu jeito.",
-                        color = Color.White,
                         fontSize = 25.sp,
                         lineHeight = 30.sp,
                         fontWeight = FontWeight.Bold
@@ -2059,9 +2054,7 @@ private fun MiniPlayer(
                     onDragCancel = { horizontalDrag = 0f }
                 )
             }
-            .clip(GaplinCorners.Control)
-            .background(SurfaceRaised.copy(alpha = 0.90f))
-            .background(GaplinPalette.GlassSurface)
+            .gaplinGlass(GaplinCorners.Control)
             .border(1.dp, Violet.copy(alpha = 0.45f), GaplinCorners.Control)
             .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -2402,11 +2395,7 @@ private fun NowPlayingDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF1D2C55), Color(0xFF2A1D55), Color(0xFF0D1230), Color(0xFF050812))
-                )
-            )
+            Modifier.fillMaxSize().background(GaplinGradients.playerBackground())
         ) {
             Column(
                 Modifier.fillMaxSize()
@@ -2442,15 +2431,7 @@ private fun NowPlayingDialog(
                     Box(
                         Modifier.size(226.dp)
                             .clip(RoundedCornerShape(32.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(0xFF3DE5FF),
-                                        Color(0xFF8A62FF),
-                                        Color(0xFFFF62B8)
-                                    )
-                                )
-                            )
+                            .background(GaplinGradients.auroraBrush())
                             .padding(3.dp)
                     ) {
                         TrackArtwork(

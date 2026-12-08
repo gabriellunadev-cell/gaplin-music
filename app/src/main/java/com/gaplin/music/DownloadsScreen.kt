@@ -563,11 +563,7 @@ fun DownloadsScreen(
             selectedSection == "Pesquisar" -> {
                 Column(
                     Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF1E3059), Color(0xFF2C2152), Color(0xFF121B30))
-                            )
-                        )
+                        .background(GaplinGradients.heroCard())
                         .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

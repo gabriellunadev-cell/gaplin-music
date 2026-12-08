@@ -118,7 +118,8 @@ internal fun GaplinGradientTitle(
     text: String,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 20.sp,
-    fontWeight: FontWeight = FontWeight.Bold
+    fontWeight: FontWeight = FontWeight.Bold,
+    lineHeight: TextUnit = TextUnit.Unspecified
 ) {
     Text(
         text = text,
@@ -126,7 +127,8 @@ internal fun GaplinGradientTitle(
         style = TextStyle(
             brush = Brush.linearGradient(GaplinGradients.Aurora),
             fontSize = fontSize,
-            fontWeight = fontWeight
+            fontWeight = fontWeight,
+            lineHeight = lineHeight
         )
     )
 }
