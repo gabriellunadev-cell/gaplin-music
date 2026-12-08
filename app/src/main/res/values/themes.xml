@@ -1,1 +1,24 @@
-PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBUZW1hIGRvIEdhcGxpbiBNdXNpYyAoMS40LjQyLCBMb3RlIDEpLgogICAgIE8gYXBwIMOpIHRvZG8gZXNjdXJvOiBvIHRlbWEgYW50ZXJpb3IgZXJhIFRoZW1lLk1hdGVyaWFsLkxpZ2h0Lk5vQWN0aW9uQmFyLAogICAgIHF1ZSB2YXphdmEgcGFyYSBzcGxhc2gsIGRpw6Fsb2dvcyBkbyBzaXN0ZW1hIGUgVmlld3MgZm9yYSBkbyBDb21wb3NlLgogICAgIE8gYXBwIG7Do28gdGVtIG1vZG8gY2xhcm86IHRlbWEgZXNjdXJvIGZpeG8sIHNlbSBBY3Rpb25CYXIuCiAgICAgTk9UQTogbsOjbyB1c2FyIFRoZW1lLk1hdGVyaWFsMy4qIGFxdWkg4oCUIG8gcHJvamV0byBzw7MgdGVtIGEgYmlibGlvdGVjYQogICAgIENvbXBvc2UgYW5kcm9pZHguY29tcG9zZS5tYXRlcmlhbDMsIHF1ZSBOw4NPIGZvcm5lY2UgbyB0ZW1hIFhNTAogICAgIFRoZW1lLk1hdGVyaWFsMy5EYXlOaWdodC5Ob0FjdGlvbkJhciBuZW0gb3MgYXRyaWJ1dG9zIGNvbG9yUHJpbWFyeS8KICAgICBjb2xvclNlY29uZGFyeSAoZXNzZXMgdsOqbSBkYSBiaWJsaW90ZWNhIGNvbS5nb29nbGUuYW5kcm9pZC5tYXRlcmlhbCwKICAgICBxdWUgbsOjbyDDqSBkZXBlbmTDqm5jaWEgZG8gYXBwKS4gUG9yIGlzc28gbyB0ZW1hIHBhaSDDqSBvIHRlbWEgTWF0ZXJpYWwKICAgICBlc2N1cm8gZGEgcGxhdGFmb3JtYSAoYW5kcm9pZDpUaGVtZS5NYXRlcmlhbC5Ob0FjdGlvbkJhcikgZSBhcyBjb3JlcwogICAgIHVzYW0gb3MgYXRyaWJ1dG9zIGRhIHBsYXRhZm9ybWEgKGFuZHJvaWQ6Y29sb3JQcmltYXJ5IGUKICAgICBhbmRyb2lkOmNvbG9yU2Vjb25kYXJ5KS4gLS0+CjxyZXNvdXJjZXM+CiAgICA8c3R5bGUgbmFtZT0iVGhlbWUuR2FwbGluIiBwYXJlbnQ9ImFuZHJvaWQ6VGhlbWUuTWF0ZXJpYWwuTm9BY3Rpb25CYXIiPgogICAgICAgIDxpdGVtIG5hbWU9ImFuZHJvaWQ6d2luZG93QmFja2dyb3VuZCI+QGNvbG9yL2dhcGxpbl9iYWNrZ3JvdW5kPC9pdGVtPgogICAgICAgIDxpdGVtIG5hbWU9ImFuZHJvaWQ6c3RhdHVzQmFyQ29sb3IiPkBhbmRyb2lkOmNvbG9yL3RyYW5zcGFyZW50PC9pdGVtPgogICAgICAgIDxpdGVtIG5hbWU9ImFuZHJvaWQ6bmF2aWdhdGlvbkJhckNvbG9yIj5AYW5kcm9pZDpjb2xvci90cmFuc3BhcmVudDwvaXRlbT4KICAgICAgICA8aXRlbSBuYW1lPSJhbmRyb2lkOndpbmRvd0xpZ2h0U3RhdHVzQmFyIj5mYWxzZTwvaXRlbT4KICAgICAgICA8aXRlbSBuYW1lPSJhbmRyb2lkOndpbmRvd0xpZ2h0TmF2aWdhdGlvbkJhciI+ZmFsc2U8L2l0ZW0+CiAgICAgICAgPGl0ZW0gbmFtZT0iYW5kcm9pZDpjb2xvclByaW1hcnkiPkBjb2xvci9nYXBsaW5fcHJpbWFyeTwvaXRlbT4KICAgICAgICA8aXRlbSBuYW1lPSJhbmRyb2lkOmNvbG9yU2Vjb25kYXJ5Ij5AY29sb3IvZ2FwbGluX3NlY29uZGFyeTwvaXRlbT4KICAgIDwvc3R5bGU+CjwvcmVzb3VyY2VzPgo=
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema do Gaplin Music (1.4.42, Lote 1).
+     O app é todo escuro: o tema anterior era Theme.Material.Light.NoActionBar,
+     que vazava para splash, diálogos do sistema e Views fora do Compose.
+     O app não tem modo claro: tema escuro fixo, sem ActionBar.
+     NOTA: não usar Theme.Material3.* aqui — o projeto só tem a biblioteca
+     Compose androidx.compose.material3, que NÃO fornece o tema XML
+     Theme.Material3.DayNight.NoActionBar nem os atributos colorPrimary/
+     colorSecondary (esses vêm da biblioteca com.google.android.material,
+     que não é dependência do app). Por isso o tema pai é o tema Material
+     escuro da plataforma (android:Theme.Material.NoActionBar) e as cores
+     usam os atributos da plataforma (android:colorPrimary e
+     android:colorSecondary). -->
+<resources>
+    <style name="Theme.Gaplin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gaplin_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorPrimary">@color/gaplin_primary</item>
+        <item name="android:colorSecondary">@color/gaplin_secondary</item>
+    </style>
+</resources>
