@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback
@@ -47,6 +48,16 @@ class YtDlpDownloadManager(context: Context) {
 
     @Volatile
     private var activeExecution: Future<*>? = null
+
+    // Cache da validacao: inspectMedia roda extract_info na fonte, que e lento
+    // e pode ser limitado pelo YouTube; uma segunda tentativa do mesmo conteudo
+    // (retry, "Retomar") reutiliza o resumo por 10 minutos em vez de rodar
+    // extract_info de novo. TTL curto para nao validar conteudo removido.
+    private val validationCache = object : LinkedHashMap<String, Pair<Long, String>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, String>>): Boolean = size > 20
+    }
+    private val validationCacheLock = Any()
+    private const val VALIDATION_CACHE_TTL_MS = 10L * 60L * 1000L
 
     private val tempDirectory: File by lazy {
         File(
@@ -475,7 +486,8 @@ class YtDlpDownloadManager(context: Context) {
         }
         onStage("Validando disponibilidade")
         val safeAudioFormat = DownloadFormatPolicy.validateAudioFormat(audioFormat)
-        validateMedia(item, audioOnly, videoHeight)
+        val mediaSummary = validateMedia(item, audioOnly, videoHeight)
+        requireFreeSpace(audioOnly, videoHeight, mediaSummary)
         if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
             throw CancellationException("Download cancelado.")
         }
@@ -726,14 +738,22 @@ class YtDlpDownloadManager(context: Context) {
         )
     }
 
-    private fun validateMedia(item: RemoteMediaResult, audioOnly: Boolean, videoHeight: Int) {
+    private fun validateMedia(item: RemoteMediaResult, audioOnly: Boolean, videoHeight: Int): org.json.JSONObject {
         val flags = mutableListOf("--retries", "2", "--extractor-retries", "2")
         if (isYouTubeUrl(item.url) && hasYoutubeCookies()) {
             flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
         }
 
-        val summary = try {
-            org.json.JSONObject(YtDlp.inspectMedia(item.url, flags.toTypedArray()))
+        val cacheKey = "${item.url}|$audioOnly|$videoHeight"
+        val cachedSummary = synchronized(validationCacheLock) { validationCache[cacheKey] }
+            ?.takeIf { System.currentTimeMillis() - it.first < VALIDATION_CACHE_TTL_MS }
+            ?.second?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
+        val summary = cachedSummary ?: try {
+            org.json.JSONObject(YtDlp.inspectMedia(item.url, flags.toTypedArray())).also { fresh ->
+                synchronized(validationCacheLock) {
+                    validationCache[cacheKey] = System.currentTimeMillis() to fresh.toString()
+                }
+            }
         } catch (error: Exception) {
             val raw = error.cause?.message ?: error.message ?: "Falha ao consultar a fonte."
             throw IllegalStateException(buildDownloadError(raw, listOf("ERROR: " + sanitizeDiagnostic(raw))), error)
@@ -770,7 +790,45 @@ class YtDlpDownloadManager(context: Context) {
                 )
             }
         }
+        return summary
     }
+
+    /**
+     * Checagem previa de espaco antes de baixar. O tamanho estimado vem do
+     * resumo da validacao (`audio_bytes` + o maior `video_bytes` ate a altura
+     * pedida); quando a fonte nao informa tamanho, nao ha como checar e o
+     * download segue. No pico o download ocupa ~2x o tamanho (temporario +
+     * copia publicada), mais 64 MB de margem.
+     */
+    private fun requireFreeSpace(audioOnly: Boolean, videoHeight: Int, summary: org.json.JSONObject) {
+        val audioBytes = summary.optLong("audio_bytes", 0L)
+        val videoBytes = if (audioOnly) {
+            0L
+        } else {
+            val byHeight = summary.optJSONObject("video_bytes") ?: return
+            var best = 0L
+            val keys = byHeight.keys()
+            while (keys.hasNext()) {
+                val height = keys.next().toIntOrNull() ?: continue
+                if (height <= videoHeight) best = maxOf(best, byHeight.optLong(height.toString(), 0L))
+            }
+            best
+        }
+        val estimatedBytes = audioBytes + videoBytes
+        if (estimatedBytes <= 0L) return
+        val neededBytes = estimatedBytes * 2 + 64L * 1024L * 1024L
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val freeBytes = runCatching { StatFs(downloadsDir.absolutePath).availableBytes }.getOrNull() ?: return
+        if (neededBytes > freeBytes) {
+            throw IllegalStateException(
+                "Espaço insuficiente: este download precisa de cerca de ${formatMegabytes(neededBytes)} livres " +
+                    "(arquivo de ~${formatMegabytes(estimatedBytes)}), mas há apenas ${formatMegabytes(freeBytes)} livres. " +
+                    "Libere espaço e tente novamente."
+            )
+        }
+    }
+
+    private fun formatMegabytes(bytes: Long): String = "${bytes / (1024L * 1024L)} MB"
 
     private fun isYouTubeUrl(url: String): Boolean {
         val host = Uri.parse(url).host.orEmpty().lowercase(Locale.ROOT)

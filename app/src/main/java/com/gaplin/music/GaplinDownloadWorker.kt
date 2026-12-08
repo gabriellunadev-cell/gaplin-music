@@ -106,6 +106,7 @@ class GaplinDownloadWorker(
             } else {
                 files.size.toString() + " arquivos adicionados à pasta Downloads/Gaplin Music."
             }
+            notifyFinished(summary, isError = false)
             Result.success(workDataOf("message" to summary, KEY_CANCELLED to false, "failed" to false))
         } catch (cancelled: CancellationException) {
             manager.cancelCurrentDownload()
@@ -127,6 +128,7 @@ class GaplinDownloadWorker(
 
     private fun failureResult(message: String): Result {
         DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
+        notifyFinished(message, isError = true)
         return Result.success(
             workDataOf(
                 "failed" to true,
@@ -139,6 +141,29 @@ class GaplinDownloadWorker(
     private fun cancelledResult(): Result {
         DownloadExecutionRuntime.clearCancellationRequest(applicationContext, id.toString())
         return Result.success(workDataOf(KEY_CANCELLED to true))
+    }
+
+    /**
+     * Notificacao terminal (conclusao/falha). A notificacao de progresso do
+     * foreground some quando o Worker termina; sem esta, o usuario so saberia
+     * do resultado abrindo a tela de Downloads. Um id por trabalho evita
+     * sobrescrever a notificacao de outro download. So aparece se a permissao
+     * de notificacao estiver concedida (o app ja a pede em runtime).
+     */
+    private fun notifyFinished(text: String, isError: Boolean) {
+        runCatching {
+            ensureNotificationChannel()
+            val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle(if (isError) "Falha no download" else "Download concluído")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build()
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(id.hashCode(), notification)
+        }
     }
 
     private fun persistProgress(stage: String, progress: Float, eta: Long) {
@@ -154,6 +179,12 @@ class GaplinDownloadWorker(
                         KEY_ETA to eta.coerceAtLeast(0L)
                     )
                 )
+                // A notificacao do foreground era criada uma vez com progresso 0
+                // e nunca atualizada; agora ela acompanha o progresso real.
+                val label = stageLabel(stage)
+                val percent = progress.coerceIn(0f, 100f).toInt()
+                val message = if (stage == "Baixando" && percent > 0) "$label • $percent%" else label
+                setForeground(createForegroundInfo(message, percent))
             }
         }
     }

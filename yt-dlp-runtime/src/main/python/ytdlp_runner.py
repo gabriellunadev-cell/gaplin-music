@@ -337,6 +337,8 @@ def _summarize_media_info(info):
             'video_formats': 0,
             'video_heights': [],
             'progressive_formats': 0,
+            'audio_bytes': 0,
+            'video_bytes': {},
         }
 
     formats = info.get('formats') or []
@@ -362,6 +364,26 @@ def _summarize_media_info(info):
         and item.get('acodec') not in (None, 'none')
     ]
 
+    def _largest_size(candidates):
+        # 'filesize' nem sempre existe; 'filesize_approx' e o fallback.
+        # 0 significa "tamanho desconhecido" e o app pula a checagem de espaco.
+        sizes = []
+        for item in candidates:
+            size = item.get('filesize') or item.get('filesize_approx')
+            if size:
+                try:
+                    sizes.append(int(size))
+                except (TypeError, ValueError):
+                    pass
+        return max(sizes) if sizes else 0
+
+    video_bytes = {
+        str(height): _largest_size(
+            [item for item in video_formats if str(item.get('height')) == str(height)]
+        )
+        for height in video_heights
+    }
+
     return {
         'id': str(info.get('id') or ''),
         'title': str(info.get('title') or 'Mídia'),
@@ -373,6 +395,8 @@ def _summarize_media_info(info):
         'video_heights': video_heights,
         'progressive_formats': len(progressive_formats),
         'format_count': len(available),
+        'audio_bytes': _largest_size(audio_formats),
+        'video_bytes': video_bytes,
     }
 
 
