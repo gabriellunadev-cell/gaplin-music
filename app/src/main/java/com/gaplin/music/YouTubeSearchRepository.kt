@@ -10,14 +10,23 @@ import java.net.URLEncoder
 
 enum class RemoteMediaKind { VIDEO, PLAYLIST, CHANNEL }
 
+data class SearchPage(
+    val results: List<RemoteMediaResult>,
+    /** Token da proxima pagina (`continuationItemRenderer`); nulo quando acabou. */
+    val continuationToken: String?
+)
+
 internal interface MediaSearchProvider {
     val id: String
     suspend fun search(query: String): List<RemoteMediaResult>
+    suspend fun searchPage(query: String): SearchPage = SearchPage(search(query), null)
 }
 
 private class YouTubeHtmlSearchProvider : MediaSearchProvider {
     override val id: String = "youtube"
     override suspend fun search(query: String): List<RemoteMediaResult> =
+        YouTubeSearchRepository.searchYouTubeHtml(query).results
+    override suspend fun searchPage(query: String): SearchPage =
         YouTubeSearchRepository.searchYouTubeHtml(query)
 }
 
@@ -57,7 +66,80 @@ object YouTubeSearchRepository {
         return provider.search(query)
     }
 
-    internal suspend fun searchYouTubeHtml(query: String): List<RemoteMediaResult> = withContext(Dispatchers.IO) {
+    /** Primeira pagina da busca, com o token da proxima pagina quando houver. */
+    suspend fun searchPage(query: String): SearchPage =
+        searchPage(query, providerId = "youtube")
+
+    suspend fun searchPage(query: String, providerId: String): SearchPage {
+        val provider = providers[providerId.lowercase()]
+            ?: throw IllegalArgumentException("Provedor de pesquisa não reconhecido: $providerId")
+        return provider.searchPage(query)
+    }
+
+    /**
+     * Proxima pagina de uma busca, via `youtubei/v1/search` com o token de
+     * continuacao da pagina anterior. Mecanismo validado fora do app (a resposta
+     * traz `appendContinuationItemsAction` com ~20 `videoRenderer` novos e outro
+     * token); no aparelho, uma falha aqui so afeta o botao "Carregar mais".
+     */
+    suspend fun searchMore(continuationToken: String): SearchPage = withContext(Dispatchers.IO) {
+        require(continuationToken.isNotBlank()) { "Não há mais resultados para carregar." }
+        val body = JSONObject().apply {
+            put("context", JSONObject().apply {
+                put("client", JSONObject().apply {
+                    put("clientName", "WEB")
+                    put("clientVersion", innertubeClientVersion)
+                    put("hl", "pt-BR")
+                    put("gl", "BR")
+                })
+            })
+            put("continuation", continuationToken)
+        }
+        val connection = (URL(
+            "https://www.youtube.com/youtubei/v1/search?key=$innertubeApiKey&prettyPrint=false"
+        ).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 25_000
+            instanceFollowRedirects = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+            setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.7")
+            setRequestProperty("Referer", "https://www.youtube.com/")
+            doOutput = true
+        }
+        try {
+            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(body.toString()) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                throw IllegalStateException("O YouTube não respondeu à continuação da lista (HTTP $status). Tente novamente.")
+            }
+            val json = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val root = JSONObject(json)
+            val results = mutableListOf<RemoteMediaResult>()
+            val seen = hashSetOf<String>()
+            root.optJSONArray("onResponseReceivedCommands")?.let { commands ->
+                for (index in 0 until commands.length()) {
+                    val items = commands.optJSONObject(index)
+                        ?.optJSONObject("appendContinuationItemsAction")
+                        ?.optJSONArray("continuationItems")
+                    if (items != null) collectRenderers(items, results, seen)
+                }
+            }
+            if (results.isEmpty()) {
+                // Formato inesperado: tenta a varredura geral antes de desistir.
+                collectRenderers(root, results, seen)
+            }
+            SearchPage(results, findContinuationToken(root))
+        } catch (error: Exception) {
+            if (error is IllegalStateException) throw error
+            throw IllegalStateException("Não foi possível carregar mais resultados: ${error.message ?: "erro de rede"}.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    internal suspend fun searchYouTubeHtml(query: String): SearchPage = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         require(cleanQuery.isNotEmpty()) { "Digite o nome de uma música, artista ou vídeo." }
         val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
@@ -65,7 +147,7 @@ object YouTubeSearchRepository {
         val results = mutableListOf<RemoteMediaResult>()
         val seen = hashSetOf<String>()
         collectRenderers(initialData, results, seen)
-        results
+        SearchPage(results, findContinuationToken(initialData))
     }
 
     /**
@@ -89,6 +171,51 @@ object YouTubeSearchRepository {
         entries.filter { it.kind == RemoteMediaKind.VIDEO }
     }
 
+    // Cliente web do YouTube usado pela continuacao: a chave e a versao sao
+    // lidas da propria pagina de busca a cada pesquisa. Os valores iniciais sao
+    // a chave publica do cliente web (embutida em toda pagina do youtube.com,
+    // nao e credencial do usuario nem segredo do app) e uma versao conhecida.
+    @Volatile
+    private var innertubeApiKey: String = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    @Volatile
+    private var innertubeClientVersion: String = "2.20240111.09.00"
+
+    private fun rememberInnertubeClient(html: String) {
+        Regex("""INNERTUBE_API_KEY":"([^"]+)""").find(html)?.groupValues?.getOrNull(1)
+            ?.takeIf { it.isNotBlank() }?.let { innertubeApiKey = it }
+        Regex("""INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)""").find(html)?.groupValues?.getOrNull(1)
+            ?.takeIf { it.isNotBlank() }?.let { innertubeClientVersion = it }
+    }
+
+    /**
+     * Token da proxima pagina dentro de um `continuationItemRenderer`. Prefere o
+     * da lista de resultados (`CONTINUATION_TRIGGER_ON_ITEM_SHOWN`) aos tokens
+     * dos filtros do cabecalho, que devolveriam so uma categoria.
+     */
+    private fun findContinuationToken(value: Any?): String? {
+        val candidates = mutableListOf<Pair<String?, String>>()
+        collectContinuationTokens(value, candidates)
+        return candidates.firstOrNull { it.first == "CONTINUATION_TRIGGER_ON_ITEM_SHOWN" }?.second
+            ?: candidates.firstOrNull()?.second
+    }
+
+    private fun collectContinuationTokens(value: Any?, output: MutableList<Pair<String?, String>>) {
+        when (value) {
+            is JSONObject -> {
+                value.optJSONObject("continuationItemRenderer")?.let { renderer ->
+                    val token = renderer.optJSONObject("continuationEndpoint")
+                        ?.optJSONObject("continuationCommand")?.optString("token").orEmpty()
+                    if (token.isNotBlank()) {
+                        output += renderer.optString("trigger").takeIf { it.isNotBlank() } to token
+                    }
+                }
+                val keys = value.keys()
+                while (keys.hasNext()) collectContinuationTokens(value.opt(keys.next()), output)
+            }
+            is JSONArray -> for (index in 0 until value.length()) collectContinuationTokens(value.opt(index), output)
+        }
+    }
+
     private fun fetchInitialData(pageUrl: String): JSONObject {
         val connection = (URL(pageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -106,6 +233,7 @@ object YouTubeSearchRepository {
                 throw IllegalStateException("O YouTube não respondeu à lista (HTTP $status). Tente novamente.")
             }
             val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            rememberInnertubeClient(html)
             return extractInitialData(html)
         } catch (error: Exception) {
             if (error is IllegalStateException) throw error

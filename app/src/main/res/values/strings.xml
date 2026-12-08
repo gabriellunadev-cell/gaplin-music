@@ -129,6 +129,8 @@
     <string name="downloads_loading_videos">Carregando vídeos...</string>
     <string name="downloads_connecting">Conectando ao player...</string>
     <string name="downloads_retry">Tentar novamente</string>
+    <string name="downloads_load_more">Carregar mais resultados</string>
+    <string name="downloads_loading_more">Carregando mais resultados...</string>
     <string name="downloads_selected">%1$d conteúdo(s) selecionado(s)</string>
     <string name="downloads_clear_selection">Limpar</string>
     <string name="downloads_audio">Áudio</string>

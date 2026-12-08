@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusGroup
@@ -79,6 +80,49 @@ private data class PendingDownloadChoice(
     val batchItems: List<RemoteMediaResult> = emptyList()
 )
 
+/**
+ * Memoria em processo da busca de Downloads. A troca de aba tira esta tela da
+ * composicao (a MainActivity troca de tela com `when`), entao `remember` e
+ * `rememberSaveable` nao sobrevivem a ela; este objeto guarda a busca para a
+ * tela voltar exatamente como estava. Vive so na memoria do processo, como o
+ * `DownloadManagerProvider` logo abaixo, e nao vai para disco.
+ */
+private object DownloadsSearchMemory {
+    var query: String = ""
+    var source: String = "Pesquisar"
+    var section: String = "Pesquisar"
+    var results: List<RemoteMediaResult> = emptyList()
+    var continuationToken: String? = null
+    var searchError: String? = null
+    var selectedResult: RemoteMediaResult? = null
+    var collectionParent: RemoteMediaResult? = null
+    var collectionItems: List<RemoteMediaResult> = emptyList()
+
+    fun save(snapshot: DownloadsSearchSnapshot) {
+        query = snapshot.query
+        source = snapshot.source
+        section = snapshot.section
+        results = snapshot.results
+        continuationToken = snapshot.continuationToken
+        searchError = snapshot.searchError
+        selectedResult = snapshot.selectedResult
+        collectionParent = snapshot.collectionParent
+        collectionItems = snapshot.collectionItems
+    }
+}
+
+private data class DownloadsSearchSnapshot(
+    val query: String,
+    val source: String,
+    val section: String,
+    val results: List<RemoteMediaResult>,
+    val continuationToken: String?,
+    val searchError: String?,
+    val selectedResult: RemoteMediaResult?,
+    val collectionParent: RemoteMediaResult?,
+    val collectionItems: List<RemoteMediaResult>
+)
+
 @Composable
 fun DownloadsScreen(
     onLibraryRefresh: () -> Unit,
@@ -114,12 +158,12 @@ fun DownloadsScreen(
     var engineInitializing by remember { mutableStateOf(false) }
     var engineVersion by remember { mutableStateOf("verificando...") }
     var engineError by remember { mutableStateOf<String?>(null) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedSource by rememberSaveable { mutableStateOf("Pesquisar") }
-    var selectedSection by rememberSaveable { mutableStateOf("Pesquisar") }
-    var selectedResult by remember { mutableStateOf<RemoteMediaResult?>(null) }
-    var collectionParent by remember { mutableStateOf<RemoteMediaResult?>(null) }
-    var collectionItems by remember { mutableStateOf<List<RemoteMediaResult>>(emptyList()) }
+    var searchQuery by rememberSaveable { mutableStateOf(DownloadsSearchMemory.query) }
+    var selectedSource by rememberSaveable { mutableStateOf(DownloadsSearchMemory.source) }
+    var selectedSection by rememberSaveable { mutableStateOf(DownloadsSearchMemory.section) }
+    var selectedResult by remember { mutableStateOf(DownloadsSearchMemory.selectedResult) }
+    var collectionParent by remember { mutableStateOf(DownloadsSearchMemory.collectionParent) }
+    var collectionItems by remember { mutableStateOf(DownloadsSearchMemory.collectionItems) }
     var collectionLoading by remember { mutableStateOf(false) }
     var collectionError by remember { mutableStateOf<String?>(null) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
@@ -129,12 +173,24 @@ fun DownloadsScreen(
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
     var selectedAudioFormat by rememberSaveable { mutableStateOf("mp3") }
-    var results by remember { mutableStateOf<List<RemoteMediaResult>>(emptyList()) }
+    var results by remember { mutableStateOf(DownloadsSearchMemory.results) }
     var searching by remember { mutableStateOf(false) }
-    var searchError by remember { mutableStateOf<String?>(null) }
+    var searchError by remember { mutableStateOf(DownloadsSearchMemory.searchError) }
     // Cancels a previous search so a slow answer can never overwrite a newer query.
     val searchJob = remember { mutableStateOf<Job?>(null) }
     var searchRequestId by remember { mutableIntStateOf(0) }
+    var searchContinuationToken by remember { mutableStateOf(DownloadsSearchMemory.continuationToken) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var loadMoreError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            DownloadsSearchSnapshot(
+                searchQuery, selectedSource, selectedSection, results,
+                searchContinuationToken, searchError, selectedResult,
+                collectionParent, collectionItems
+            )
+        }.collect { snapshot -> DownloadsSearchMemory.save(snapshot) }
+    }
     val downloadInProgress = workInfos.any {
         it.state == WorkInfo.State.ENQUEUED ||
             it.state == WorkInfo.State.BLOCKED ||
@@ -318,6 +374,7 @@ fun DownloadsScreen(
                 subtitle = "Link informado"
             )
             searchError = null
+            searchContinuationToken = null
             return
         }
         val query = when (selectedSource) {
@@ -330,12 +387,16 @@ fun DownloadsScreen(
         searchJob.value = scope.launch {
             searching = true
             searchError = null
-            results = emptyList()
+            loadMoreError = null
+            // Os resultados anteriores ficam na tela ate a nova busca responder:
+            // se ela falhar, o usuario continua vendo a lista antiga com o botao
+            // "Tentar novamente" em vez de uma tela vazia.
             try {
-                val found = YouTubeSearchRepository.search(query)
+                val page = YouTubeSearchRepository.searchPage(query)
                 if (requestId == searchRequestId) {
-                    results = found
-                    if (found.isEmpty()) searchError = "Nenhum resultado encontrado. Tente outro termo."
+                    results = page.results
+                    searchContinuationToken = page.continuationToken
+                    if (page.results.isEmpty()) searchError = "Nenhum resultado encontrado. Tente outro termo."
                 }
             } catch (error: Exception) {
                 if (requestId == searchRequestId) {
@@ -343,6 +404,25 @@ fun DownloadsScreen(
                 }
             } finally {
                 if (requestId == searchRequestId) searching = false
+            }
+        }
+    }
+
+    fun loadMoreResults() {
+        val token = searchContinuationToken ?: return
+        if (loadingMore) return
+        scope.launch {
+            loadingMore = true
+            loadMoreError = null
+            try {
+                val page = YouTubeSearchRepository.searchMore(token)
+                val knownUrls = results.map { it.url }.toHashSet()
+                results = results + page.results.filter { it.url !in knownUrls }
+                searchContinuationToken = page.continuationToken
+            } catch (error: Exception) {
+                loadMoreError = error.message ?: "Não foi possível carregar mais resultados."
+            } finally {
+                loadingMore = false
             }
         }
     }
@@ -728,6 +808,20 @@ fun DownloadsScreen(
                             }
                         }
                     }
+                    if (searchError != null) {
+                        item(key = "search-error-banner") {
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                    .background(DownloadCardRaised).padding(11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(searchError!!, color = DownloadPink, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { performSearch() }) {
+                                    Text(stringResource(R.string.downloads_retry), color = DownloadAccent, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                     val visibleResults = when (selectedSource) {
                         "YouTube" -> results.filter { it.kind == RemoteMediaKind.VIDEO }
                         "Música" -> results.filter { it.kind == RemoteMediaKind.VIDEO }
@@ -783,12 +877,43 @@ fun DownloadsScreen(
                             Text(stringResource(R.string.downloads_no_results), color = DownloadMuted, fontSize = 12.sp)
                         }
                     }
+                    if (searchContinuationToken != null) {
+                        item(key = "load-more") {
+                            Column(
+                                Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (loadingMore) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        Text(stringResource(R.string.downloads_loading_more), color = DownloadMuted, fontSize = 12.sp)
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = { loadMoreResults() },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, DownloadAccent.copy(alpha = .55f))
+                                    ) {
+                                        Text(stringResource(R.string.downloads_load_more), fontSize = 12.sp)
+                                    }
+                                }
+                                if (loadMoreError != null) {
+                                    Text(loadMoreError!!, color = DownloadPink, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                 } else if (searchError != null) {
                     item(key = "search-error") {
                         EmptyDownloadState(
                             title = "Pesquisa não concluída",
                             message = searchError!!,
-                            icon = Icons.Default.Info
+                            icon = Icons.Default.Info,
+                            onRetry = { performSearch() }
                         )
                     }
                 } else {
@@ -1728,7 +1853,8 @@ private fun DownloadedFileCard(file: DownloadedMedia, onPlay: () -> Unit) {
 private fun EmptyDownloadState(
     title: String,
     message: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onRetry: (() -> Unit)? = null
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp),
@@ -1745,5 +1871,14 @@ private fun EmptyDownloadState(
         }
         Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(message, color = DownloadMuted, fontSize = 11.sp, lineHeight = 16.sp)
+        if (onRetry != null) {
+            OutlinedButton(
+                onClick = onRetry,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DownloadAccent.copy(alpha = .55f))
+            ) {
+                Text(stringResource(R.string.downloads_retry), fontSize = 12.sp)
+            }
+        }
     }
 }
