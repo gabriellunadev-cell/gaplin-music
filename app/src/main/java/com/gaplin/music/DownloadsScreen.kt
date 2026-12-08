@@ -58,6 +58,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -129,6 +130,9 @@ fun DownloadsScreen(
     var results by remember { mutableStateOf<List<RemoteMediaResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
+    // Cancels a previous search so a slow answer can never overwrite a newer query.
+    val searchJob = remember { mutableStateOf<Job?>(null) }
+    var searchRequestId by remember { mutableIntStateOf(0) }
     val downloadInProgress = workInfos.any {
         it.state == WorkInfo.State.ENQUEUED ||
             it.state == WorkInfo.State.BLOCKED ||
@@ -318,17 +322,24 @@ fun DownloadsScreen(
             "Mais" -> value + " playlist"
             else -> value
         }
-        scope.launch {
+        val requestId = ++searchRequestId
+        searchJob.value?.cancel()
+        searchJob.value = scope.launch {
             searching = true
             searchError = null
             results = emptyList()
             try {
-                results = YouTubeSearchRepository.search(query)
-                if (results.isEmpty()) searchError = "Nenhum resultado encontrado. Tente outro termo."
+                val found = YouTubeSearchRepository.search(query)
+                if (requestId == searchRequestId) {
+                    results = found
+                    if (found.isEmpty()) searchError = "Nenhum resultado encontrado. Tente outro termo."
+                }
             } catch (error: Exception) {
-                searchError = error.message ?: "Não foi possível pesquisar no YouTube."
+                if (requestId == searchRequestId) {
+                    searchError = error.message ?: "Não foi possível pesquisar no YouTube."
+                }
             } finally {
-                searching = false
+                if (requestId == searchRequestId) searching = false
             }
         }
     }
