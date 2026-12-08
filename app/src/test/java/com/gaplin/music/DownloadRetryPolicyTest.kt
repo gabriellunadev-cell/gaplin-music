@@ -7,7 +7,8 @@ import org.junit.Test
 class DownloadRetryPolicyTest {
     @Test
     fun networkAndServerErrorsAreRetried() {
-        listOf("Socket timeout", "Connection reset by peer", "HTTP 429", "HTTP 503").forEach {
+        listOf("Socket timeout", "Connection reset by peer", "HTTP 429", "HTTP 503",
+            "Connection aborted", "Broken pipe", "Remote end closed").forEach {
             assertTrue("$it should be retryable", DownloadRetryPolicy.shouldRetry(it, 0))
         }
     }
