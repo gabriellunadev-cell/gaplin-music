@@ -268,7 +268,8 @@ fun DownloadsScreen(
                     (audioOnly && task.audioFormat == audioFormat || !audioOnly && task.videoHeight == videoHeight) &&
                     task.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
             }
-            if (duplicate) {
+            val alreadyDownloaded = downloaded.any { it.fileName.contains("[${item.id}]") }
+            if (duplicate || alreadyDownloaded) {
                 skipped += 1
             } else {
                 runCatching {
@@ -368,6 +369,16 @@ fun DownloadsScreen(
         if (duplicate) {
             downloadMessage = "Este conteúdo já está na fila ou foi baixado."
             selectedSection = "Fila"
+            return
+        }
+
+        // O arquivo baixado segue no MediaStore mesmo depois de "Limpar histórico",
+        // que apaga só os metadados das tarefas; sem esta checagem o mesmo
+        // conteúdo seria baixado de novo e geraria um arquivo duplicado.
+        val alreadyDownloaded = downloaded.any { it.fileName.contains("[${item.id}]") }
+        if (alreadyDownloaded) {
+            downloadMessage = "Este conteúdo já foi baixado e está na lista de concluídos."
+            selectedSection = "Concluídos"
             return
         }
 
