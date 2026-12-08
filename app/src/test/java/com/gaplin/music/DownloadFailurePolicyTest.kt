@@ -16,6 +16,17 @@ class DownloadFailurePolicyTest {
     }
 
     @Test
+    fun noSpaceLeftOnDeviceExplainsThatStorageMustBeFreed() {
+        val message = DownloadFailurePolicy.userMessage(
+            "ERROR: [Errno 28] No space left on device",
+            hasOwnSession = false,
+            isYouTube = true
+        )
+        assertTrue(message.contains("espaço livre"))
+        assertTrue(message.contains("Libere espaço"))
+    }
+
+    @Test
     fun unavailableVideoIsNotReportedAsAFormatFailure() {
         val message = DownloadFailurePolicy.userMessage(
             "[youtube] abc123: This video is not available",

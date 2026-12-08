@@ -47,6 +47,13 @@ internal object DownloadFailurePolicy {
             return "A fonte não ofereceu um formato compatível. Para vídeo, o Gaplin exige áudio e imagem no mesmo fluxo; para áudio, precisa existir uma faixa de áudio. Tente outro resultado."
         }
 
+        if ("no space left" in value || "enospc" in value || "disk full" in value ||
+            "out of disk space" in value || "sem espaço" in value ||
+            "espaço insuficiente" in value
+        ) {
+            return "Não há espaço livre suficiente no aparelho para concluir este download. Libere espaço e tente novamente."
+        }
+
         if ("403" in value || "http error 403" in value || "forbidden" in value) {
             return if (isYouTube) {
                 if (hasOwnSession) {
@@ -62,3 +69,4 @@ internal object DownloadFailurePolicy {
         return normalized.take(500).ifBlank { "Falha desconhecida no downloader." }
     }
 }
+
