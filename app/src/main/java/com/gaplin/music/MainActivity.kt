@@ -2,7 +2,20 @@ package com.gaplin.music
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.media3.ui.DefaultTimeBar
 
 import android.Manifest
 import android.media.audiofx.Visualizer
@@ -492,7 +505,21 @@ class MainActivity : ComponentActivity() {
                     ) {
                         TopBrand(onRefresh = { scanLibrary(forceRefresh = true) })
                         Column(Modifier.weight(1f).fillMaxWidth()) {
-                            when (activeTab) {
+                            // Transição de abas com física de mola (item 19): desliza e
+                            // desvanece na direção da aba, sem trocar o conteúdo de repente.
+                            AnimatedContent(
+                                targetState = activeTab,
+                                transitionSpec = {
+                                    val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                    (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                                        slideInHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> width / 4 * direction }) togetherWith
+                                        (fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+                                            slideOutHorizontally(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { width -> -width / 4 * direction })
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                label = "tabTransition"
+                            ) { tab ->
+                                when (tab) {
                             AppTab.HOME -> HomeScreen(
                                 catalog = catalog,
                                 currentAudio = currentAudio,
@@ -1008,7 +1035,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        }
+                                }
+                            }
 
                         }
 
@@ -1179,15 +1207,15 @@ class MainActivity : ComponentActivity() {
                                             (android.view.LayoutInflater.from(context)
                                                 .inflate(R.layout.gaplin_video_player, null, false) as PlayerView).apply {
                                                 player = this@MainActivity.player
+                                                styleVideoPlayerAurora(this)
                                             }
                                         },
                                         modifier = Modifier.fillMaxSize(),
-                                        update = { it.player = this@MainActivity.player }
+                                        update = { styleVideoPlayerAurora(it); it.player = this@MainActivity.player }
                                     )
                                     Row(
                                         modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(Color.Black.copy(alpha = .48f)),
+                                            .gaplinGlass(RoundedCornerShape(50)),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
@@ -2158,6 +2186,17 @@ private fun MiniPlayer(
     // a fila e anulava a faixa atual.
     val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     Column(Modifier.fillMaxWidth()) {
+        // Blur real no vidro (item 19): uma cópia desfocada e ampliada da capa
+        // fica por trás do vidro do mini player — vidro fosco de verdade, sem
+        // o custo de capturar a lista rolando por baixo.
+        Box(Modifier.fillMaxWidth()) {
+            TrackArtwork(
+                track,
+                Modifier.matchParentSize()
+                    .clip(GaplinCorners.Control)
+                    .blur(20.dp)
+                    .graphicsLayer { scaleX = 1.3f; scaleY = 1.3f; alpha = 0.6f }
+            )
         Row(
             Modifier.fillMaxWidth()
                 .pointerInput(track.uri) {
@@ -2196,6 +2235,7 @@ private fun MiniPlayer(
             IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausar" else "Reproduzir", tint = VioletSoft) }
             IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Próxima faixa", tint = Color.White) }
         }
+        }
         LinearProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(50)),
@@ -2213,6 +2253,34 @@ private object TrackArtworkCache {
     @Synchronized fun put(key: String, value: ImageBitmap) { cache.put(key, value) }
     @Synchronized fun wasAttempted(key: String): Boolean = attempted.get(key) == true
     @Synchronized fun markAttempted(key: String) { attempted.put(key, true) }
+}
+
+private object CoverColorsCache {
+    private val cache = android.util.LruCache<String, CoverColors>(32)
+    @Synchronized fun get(key: String): CoverColors? = cache.get(key)
+    @Synchronized fun put(key: String, value: CoverColors) { cache.put(key, value) }
+}
+
+/** Cores da capa da faixa atual (item 19), extraídas do bitmap que o
+ *  TrackArtwork já carrega para o cache. Enquanto a capa não chega, usa as
+ *  cores Aurora padrão; ao trocar de faixa, a transição é animada. */
+@Composable
+private fun rememberCoverColors(track: AudioTrack): CoverColors {
+    val cacheKey = remember(track.uri, track.artworkUri) { "${track.uri}|${track.artworkUri}" }
+    var colors by remember(cacheKey) { mutableStateOf(CoverColorsCache.get(cacheKey) ?: CoverColors.defaultAurora()) }
+    LaunchedEffect(cacheKey) {
+        repeat(25) {
+            val bitmap = TrackArtworkCache.get(cacheKey)
+            if (bitmap != null) {
+                val extracted = withContext(Dispatchers.IO) { extractCoverColors(bitmap) }
+                CoverColorsCache.put(cacheKey, extracted)
+                colors = extracted
+                return@LaunchedEffect
+            }
+            delay(200)
+        }
+    }
+    return colors
 }
 
 private fun decodeArtworkBytes(bytes: ByteArray): android.graphics.Bitmap? {
@@ -2476,6 +2544,13 @@ private fun NowPlayingDialog(
     var spectrumCaptureMessage by remember { mutableStateOf<String?>(null) }
     var showSpectrumPermissionInfo by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
+    // Cor dinâmica da capa (item 19): o fundo do player é tingido com as cores
+    // da capa atual, com transição animada ao trocar de faixa.
+    val coverColors = rememberCoverColors(track)
+    val animatedDominant by animateColorAsState(coverColors.dominant, animationSpec = spring(stiffness = Spring.StiffnessLow), label = "coverDominant")
+    val animatedVibrant by animateColorAsState(coverColors.vibrant, animationSpec = spring(stiffness = Spring.StiffnessLow), label = "coverVibrant")
+    val animatedDeep by animateColorAsState(coverColors.deep, animationSpec = spring(stiffness = Spring.StiffnessLow), label = "coverDeep")
+    val dynamicCoverColors = CoverColors(animatedDominant, animatedVibrant, animatedDeep)
     val spectrumHandler = remember { Handler(Looper.getMainLooper()) }
     val spectrumUpdatePending = remember { AtomicBoolean(false) }
 
@@ -2524,7 +2599,7 @@ private fun NowPlayingDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            Modifier.fillMaxSize().background(GaplinGradients.playerBackground())
+            Modifier.fillMaxSize().background(GaplinGradients.playerBackgroundFromCover(dynamicCoverColors))
         ) {
             Column(
                 Modifier.fillMaxSize()
@@ -2551,6 +2626,15 @@ private fun NowPlayingDialog(
                     Modifier.fillMaxWidth().weight(1f).heightIn(min = 220.dp, max = 370.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    // Capa desfocada em tela cheia atrás do visualizador (item 19):
+                    // o fundo do player vira a própria capa, como no Apple Music.
+                    TrackArtwork(
+                        track,
+                        Modifier.fillMaxSize()
+                            .blur(28.dp)
+                            .graphicsLayer { scaleX = 1.25f; scaleY = 1.25f; alpha = 0.55f }
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
                     ParticleAudioVisualizer(
                         isPlaying = player.isPlaying,
                         progress = sliderValue,
@@ -2946,9 +3030,22 @@ private fun EqualizerDialog(
     }
 }
 
+/** Aplica as cores Aurora na barra de progresso do PlayerView (a barra padrão é branca). */
+private fun styleVideoPlayerAurora(playerView: PlayerView) {
+    playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+        setPlayedColor(GaplinPalette.AuroraViolet.toArgb())
+        setScrubberColor(GaplinPalette.AuroraCyan.toArgb())
+        setBufferedColor(GaplinPalette.AuroraViolet.copy(alpha = 0.45f).toArgb())
+        setUnplayedColor(GaplinPalette.Outline.copy(alpha = 0.8f).toArgb())
+    }
+}
+
 @Composable
 private fun VideoPlaybackPanel(player: Player, title: String, onClose: () -> Unit, onFullscreen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SurfaceDark)) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SurfaceDark)
+            .border(1.dp, GaplinGradients.auroraBrush(), RoundedCornerShape(16.dp))
+    ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
             IconButton(onClick = onFullscreen) { Icon(Icons.Default.Fullscreen, "Tela cheia", tint = VioletSoft) }
@@ -2959,10 +3056,11 @@ private fun VideoPlaybackPanel(player: Player, title: String, onClose: () -> Uni
                 (android.view.LayoutInflater.from(context)
                     .inflate(R.layout.gaplin_video_player, null, false) as PlayerView).apply {
                     this.player = player
+                    styleVideoPlayerAurora(this)
                 }
             },
             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-            update = { it.player = player }
+            update = { styleVideoPlayerAurora(it); it.player = player }
         )
     }
 }
