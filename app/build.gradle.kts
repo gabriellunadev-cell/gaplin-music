@@ -29,6 +29,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    buildTypes {
+        release {
+            // R8 + remocao de recursos nao usados (build de release para a Play Store).
+            // NAO ha signingConfig aqui: o AAB de publicacao e assinado fora do
+            // repositorio. `assembleRelease` gera um APK/AAB nao assinado.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
 }
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
