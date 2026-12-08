@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão desta branch: 1.4.42 (versionCode 59, targetSdk 36, minSdk 24).**
+**Versão desta branch: 1.4.43 (versionCode 60, targetSdk 36, minSdk 24).**
 
 ## Recursos implementados
 
@@ -24,6 +24,10 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Busca e download mais robustos (1.4.41): busca antiga não sobrescreve busca nova, download já baixado não duplica arquivo, mensagem clara de disco cheio, retry de conexões abortadas e mapeamento de tarefas memorizado para abas mais leves.
 - Vitrine profissional (1.4.42, Lote 1): tokens Aurora aplicados nas telas (fundo do player, cartão hero, cartão de busca, vidro do mini player e título em gradiente), nova logo Aurora, mini player com barra de progresso, botão de faixa anterior e swipe para trocar de faixa (o gesto que parava tudo foi removido), tela Sobre/Licenças com versão e avisos de terceiros, textos principais em `res/values/` com tema escuro, e acessibilidade (descrição em todos os ícones, textos mínimos de 11 sp, contraste corrigido e alvos de toque de 48 dp).
 - Desempenho e busca/download (1.4.43, Lote 2): tela de Downloads com `LazyColumn` e chaves estáveis, cancelamento com estado "Cancelado" e "Retomar" sem duplicar, paginação da busca com "Carregar mais" e retry sem perder resultados, busca preservada ao trocar de aba, checagem prévia de espaço em disco, cache de validação e notificações com progresso real e conclusão/falha, filtros e ordenações da biblioteca memorizados e capas do Coil com placeholder, erro e cache explícitos.
+- Publicação (1.4.43, Lote 3): build de release com R8 (`buildTypes.release`, sem assinatura no repositório), formulário de Data Safety, decisão documentada sobre o downloader de YouTube com plano B, ficha da loja, verificação de páginas de 16 KB e observabilidade mínima (`GaplinLog` + guia de crash reporting).
+- Fundação (1.4.43, Lote 4): estado da biblioteca extraído para `LibraryViewModel` com Room (favoritos e playlists) e DataStore (contagens), com migração única dos dados antigos; testes do fluxo principal (parsing da migração, preferências e Room instrumentado).
+- Visual avançado (1.4.43, item 19): cor dinâmica extraída da capa tingindo o fundo do player (com transição animada ao trocar de faixa), capa desfocada em tela cheia atrás do visualizador, blur real no vidro do mini player, transições de aba com física de mola e controles de vídeo Aurora (barra de progresso violeta/ciano e moldura em gradiente). Fonte própria e letras no player ficam para depois (a fonte precisa de binários e as letras não têm fonte de dados).
+- Dependências (1.4.43, item 18): **não atualizadas** — Media3 continua 1.8.0 e Coil 2.7.0; a atualização para Media3 1.11.1 / Coil 3.5.0 ficou para a 1.4.44 (ver `CHANGELOG_1.4.43.md`).
 
 ## Publicação na Play Store
 
