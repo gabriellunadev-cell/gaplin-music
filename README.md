@@ -23,6 +23,17 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Identidade visual "Aurora" (1.4.41): vidro fosco na navegação e no mini player, gradiente aurora ciano → violeta → rosa e fundo do player com brilho aurora.
 - Busca e download mais robustos (1.4.41): busca antiga não sobrescreve busca nova, download já baixado não duplica arquivo, mensagem clara de disco cheio, retry de conexões abortadas e mapeamento de tarefas memorizado para abas mais leves.
 - Vitrine profissional (1.4.42, Lote 1): tokens Aurora aplicados nas telas (fundo do player, cartão hero, cartão de busca, vidro do mini player e título em gradiente), nova logo Aurora, mini player com barra de progresso, botão de faixa anterior e swipe para trocar de faixa (o gesto que parava tudo foi removido), tela Sobre/Licenças com versão e avisos de terceiros, textos principais em `res/values/` com tema escuro, e acessibilidade (descrição em todos os ícones, textos mínimos de 11 sp, contraste corrigido e alvos de toque de 48 dp).
+- Desempenho e busca/download (1.4.43, Lote 2): tela de Downloads com `LazyColumn` e chaves estáveis, cancelamento com estado "Cancelado" e "Retomar" sem duplicar, paginação da busca com "Carregar mais" e retry sem perder resultados, busca preservada ao trocar de aba, checagem prévia de espaço em disco, cache de validação e notificações com progresso real e conclusão/falha, filtros e ordenações da biblioteca memorizados e capas do Coil com placeholder, erro e cache explícitos.
+
+## Publicação na Play Store
+
+- Política de privacidade: [PRIVACY.md](PRIVACY.md) (PT-BR, versão 1.4.42).
+- Rascunho do formulário de Data Safety: [docs/DATA-SAFETY.md](docs/DATA-SAFETY.md).
+- Decisão documentada sobre o downloader de YouTube e plano B: [docs/DOWNLOADER-DECISION.md](docs/DOWNLOADER-DECISION.md).
+- Ficha da loja (descrições PT-BR/EN e checklist de capturas): [docs/store-listing.md](docs/store-listing.md).
+- Observabilidade e crash reporting: [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
+- Verificação de páginas de 16 KB: [docs/16KB.md](docs/16KB.md).
+- Build de release com R8: `app/build.gradle.kts` tem `buildTypes.release` com `minifyEnabled` e `shrinkResources` (sem assinatura no repositório — o AAB é assinado fora do repo). O job de AAB na CI ainda precisa ser adicionado ao workflow (via editor web, pois a API não edita `.github/workflows/`).
 
 ## Validação automatizada
 
