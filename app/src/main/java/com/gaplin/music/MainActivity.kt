@@ -480,7 +480,7 @@ class MainActivity : ComponentActivity() {
                                     label = {
                                         Text(
                                             tab.label,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                         )
                                     },
@@ -528,11 +528,11 @@ class MainActivity : ComponentActivity() {
                                                     .putExtra("initial_filter", ManagerFilter.AUDIO.name)
                                             )
                                         },
-                                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 1.dp)
+                                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 16.dp)
                                     ) {
-                                        Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.FolderOpen, "Pasta", modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(stringResource(R.string.dialog_select_delete), fontSize = 10.sp)
+                                        Text(stringResource(R.string.dialog_select_delete), fontSize = 11.sp)
                                     }
                                 }
                                 Row(
@@ -636,7 +636,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { selectedSmartGenre = null }) {
-                                                    Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
+                                                    Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft)
                                                 }
                                                 Column(Modifier.weight(1f)) {
                                                     Text(smartTitle, color = Color.White, fontWeight = FontWeight.Bold)
@@ -667,7 +667,7 @@ class MainActivity : ComponentActivity() {
                                                 contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp)
                                             ) {
                                                 item(key = "smart-mixes-title") {
-                                                    Text(stringResource(R.string.mixes_title), color = VioletSoft, fontSize = 10.sp,
+                                                    Text(stringResource(R.string.mixes_title), color = VioletSoft, fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                                 }
                                                 items(mixes, key = { it.id }) { mix ->
@@ -682,7 +682,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 item(key = "detected-genres-title") {
                                                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                        Text(stringResource(R.string.genres_title), color = VioletSoft, fontSize = 10.sp,
+                                                        Text(stringResource(R.string.genres_title), color = VioletSoft, fontSize = 11.sp,
                                                             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                                         Text(stringResource(R.string.mixes_sub),
                                                             color = TextMuted, fontSize = 11.sp)
@@ -703,7 +703,7 @@ class MainActivity : ComponentActivity() {
                                         val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
                                         if (selectedDevicePlaylist != null) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                IconButton(onClick = { selectedDevicePlaylistId = null }) { Icon(Icons.Default.ArrowBack, null, tint = VioletSoft) }
+                                                IconButton(onClick = { selectedDevicePlaylistId = null }) { Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft) }
                                                 Column(Modifier.weight(1f)) {
                                                     Text(selectedDevicePlaylist.name, color = Color.White, fontWeight = FontWeight.Bold)
                                                     Text("${selectedDevicePlaylist.tracks.size} faixas • ${selectedDevicePlaylist.sourceLabel}", color = TextMuted, fontSize = 11.sp)
@@ -716,7 +716,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { selectedPlaylistId = null }) {
-                                                    Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
+                                                    Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft)
                                                 }
                                                 Column(Modifier.weight(1f)) {
                                                     Text(selectedPlaylist.name, color = Color.White, fontWeight = FontWeight.Bold)
@@ -728,7 +728,7 @@ class MainActivity : ComponentActivity() {
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(stringResource(R.string.playlists_title), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                                 FilledTonalButton(onClick = { newPlaylistName = ""; trackToAdd = null; showCreatePlaylist = true }) {
-                                                    Icon(Icons.Default.Add, null)
+                                                    Icon(Icons.Default.Add, "Adicionar")
                                                     Text(stringResource(R.string.dialog_create))
                                                 }
                                             }
@@ -760,7 +760,7 @@ class MainActivity : ComponentActivity() {
                                             val tracks = groupedTracks[selectedMusicGroup].orEmpty()
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(onClick = { selectedMusicGroup = null }) {
-                                                    Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
+                                                    Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft)
                                                 }
                                                 Text(selectedMusicGroup!!, color = Color.White, fontWeight = FontWeight.Bold)
                                             }
@@ -802,7 +802,7 @@ class MainActivity : ComponentActivity() {
                                         Text("${catalog.folders.size} pastas indexadas", color = TextMuted, fontSize = 12.sp)
                                     }
                                     OutlinedButton(onClick = { folderPicker.launch(selectedTreeUri) }) {
-                                        Icon(Icons.Default.CreateNewFolder, null, modifier = Modifier.size(17.dp))
+                                        Icon(Icons.Default.CreateNewFolder, "Adicionar pasta", modifier = Modifier.size(17.dp))
                                         Spacer(Modifier.width(5.dp))
                                         Text(stringResource(R.string.files_add_folder), fontSize = 11.sp)
                                     }
@@ -839,7 +839,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 } else {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { selectedFolder = null }) { Icon(Icons.Default.ArrowBack, null, tint = VioletSoft) }
+                                        IconButton(onClick = { selectedFolder = null }) { Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft) }
                                         Text(selectedFolder!!.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.Bold)
                                     }
                                     val folderAudio = catalog.audio.filter { it.folderPath == selectedFolder }
@@ -926,9 +926,9 @@ class MainActivity : ComponentActivity() {
                                                     .putExtra("initial_filter", ManagerFilter.VIDEO.name)
                                             )
                                         },
-                                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp)
+                                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 16.dp)
                                     ) {
-                                        Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.FolderOpen, "Pasta", modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text(stringResource(R.string.dialog_select_delete), fontSize = 11.sp)
                                     }
@@ -954,7 +954,7 @@ class MainActivity : ComponentActivity() {
                                 if (selectedSeries != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { selectedSeries = null }) {
-                                            Icon(Icons.Default.ArrowBack, null, tint = VioletSoft)
+                                            Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft)
                                         }
                                         Text(selectedSeries!!, color = Color.White, fontWeight = FontWeight.Bold)
                                     }
@@ -1403,7 +1403,7 @@ private fun TopBrand(onRefresh: () -> Unit) {
             Text(
                 "GAPLIN",
                 color = GaplinPalette.PrimarySoft,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 3.2.sp
             )
@@ -1418,7 +1418,7 @@ private fun TopBrand(onRefresh: () -> Unit) {
             Text(
                 stringResource(R.string.brand_tagline),
                 color = TextMuted,
-                fontSize = 8.sp,
+                fontSize = 11.sp,
                 letterSpacing = .45.sp
             )
         }
@@ -1489,13 +1489,13 @@ private fun MoreOptionCard(
                 .border(1.dp, Violet.copy(alpha = .22f), GaplinCorners.Control),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(24.dp))
+            Icon(icon, title, tint = VioletSoft, modifier = Modifier.size(24.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = TextMuted, fontSize = 11.sp)
         }
-        Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+        Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
     }
 }
 
@@ -1680,10 +1680,10 @@ private fun HomeScreen(
                         Button(
                             onClick = onMusic,
                             shape = GaplinCorners.Control,
-                            colors = ButtonDefaults.buttonColors(containerColor = Violet, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = GaplinPalette.PrimaryDeep, contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
                         ) {
-                            Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(17.dp))
+                            Icon(Icons.Default.MusicNote, "Música", modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.home_music), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -1692,9 +1692,9 @@ private fun HomeScreen(
                             shape = GaplinCorners.Control,
                             border = androidx.compose.foundation.BorderStroke(1.dp, GaplinPalette.Outline),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
                         ) {
-                            Icon(Icons.Default.Movie, null, modifier = Modifier.size(17.dp))
+                            Icon(Icons.Default.Movie, "Vídeo", modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.home_videos), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
@@ -1721,13 +1721,13 @@ private fun HomeScreen(
                     Modifier.size(40.dp).clip(GaplinCorners.Small).background(Violet.copy(alpha = .14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.FolderOpen, null, tint = VioletSoft, modifier = Modifier.size(21.dp))
+                    Icon(Icons.Default.FolderOpen, "Pasta", tint = VioletSoft, modifier = Modifier.size(21.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(stringResource(R.string.home_explorer_title), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Text(stringResource(R.string.home_explorer_subtitle), color = TextMuted, fontSize = 11.sp)
                 }
-                Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+                Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
             }
         }
         item {
@@ -1758,7 +1758,7 @@ private fun HomeScreen(
         if (currentAudio != null || currentVideo != null) item {
             Text(
                 if (playing) "REPRODUZINDO AGORA" else "ÚLTIMA MÍDIA SELECIONADA",
-                color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold
             )
         }
     }
@@ -1777,10 +1777,10 @@ private fun StatCard(label: String, value: String, icon: androidx.compose.ui.gra
             Modifier.size(31.dp).clip(GaplinCorners.Small).background(Violet.copy(alpha = .14f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(17.dp))
+            Icon(icon, label, tint = VioletSoft, modifier = Modifier.size(17.dp))
         }
         Text(value, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextMuted, fontSize = 9.sp, letterSpacing = .8.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = TextMuted, fontSize = 11.sp, letterSpacing = .8.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1796,7 +1796,7 @@ private fun ScreenHeading(title: String, subtitle: String) {
         )
         Column(Modifier.padding(start = 11.dp)) {
             Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.25).sp)
-            Text(subtitle, color = TextMuted, fontSize = 10.sp)
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
         }
     }
 }
@@ -1816,7 +1816,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
             onValueChange = onChange,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             placeholder = { Text(stringResource(R.string.home_search_hint), color = TextMuted) },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = VioletSoft) },
+            leadingIcon = { Icon(Icons.Default.Search, "Buscar", tint = VioletSoft) },
             singleLine = true,
             shape = shape,
             colors = OutlinedTextFieldDefaults.colors(
@@ -1854,7 +1854,7 @@ private fun AudioList(
             )
             if (onRequestPermission != null) {
                 FilledTonalButton(onClick = onRequestPermission) {
-                    Icon(Icons.Default.FolderOpen, null)
+                    Icon(Icons.Default.FolderOpen, "Pasta")
                     Spacer(Modifier.width(7.dp))
                     Text(emptyActionLabel)
                 }
@@ -1894,13 +1894,13 @@ private fun AudioRow(
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selected) Icon(Icons.Default.CheckCircle, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
+        if (selected) Icon(Icons.Default.CheckCircle, "Selecionado", tint = VioletSoft, modifier = Modifier.size(22.dp))
         TrackArtwork(track, Modifier.size(54.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Text(stringResource(R.string.selected_label), color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Text(stringResource(R.string.selected_label), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                     Spacer(Modifier.width(5.dp))
                 }
                 Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1908,10 +1908,10 @@ private fun AudioRow(
         }
         if (onFavorite != null) {
             IconButton(onClick = onFavorite) {
-                Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (favorite) VioletSoft else TextMuted)
+                Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos", tint = if (favorite) VioletSoft else TextMuted)
             }
         }
-        Icon(Icons.Default.PlayCircleFilled, null, tint = VioletSoft, modifier = Modifier.size(25.dp).padding(end = 3.dp))
+        Icon(Icons.Default.PlayCircleFilled, "Reproduzir", tint = VioletSoft, modifier = Modifier.size(25.dp).padding(end = 3.dp))
     }
 }
 
@@ -1925,14 +1925,14 @@ private fun VideoRow(video: VideoEntry, selected: Boolean = false, onToggleSelec
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (selected) Icon(Icons.Default.CheckCircle, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
+        if (selected) Icon(Icons.Default.CheckCircle, "Selecionado", tint = VioletSoft, modifier = Modifier.size(22.dp))
         VideoArtwork(video, Modifier.size(124.dp, 76.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(video.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(video.folderName, color = TextMuted, fontSize = 11.sp, maxLines = 1)
-            Text(formatDuration(video.durationMs), color = VioletSoft, fontSize = 10.sp)
+            Text(formatDuration(video.durationMs), color = VioletSoft, fontSize = 11.sp)
         }
-        Icon(Icons.Default.PlayArrow, null, tint = VioletSoft)
+        Icon(Icons.Default.PlayArrow, "Reproduzir", tint = VioletSoft)
     }
 }
 
@@ -2042,7 +2042,7 @@ private fun SeriesCard(name: String, episodes: List<VideoEntry>, onClick: () -> 
             Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
             Text("${episodes.size} episódio(s) detectado(s)", color = TextMuted, fontSize = 11.sp)
         }
-        Icon(Icons.Default.CollectionsBookmark, null, tint = VioletSoft)
+        Icon(Icons.Default.CollectionsBookmark, "Coleção", tint = VioletSoft)
     }
 }
 
@@ -2064,13 +2064,13 @@ private fun MusicGroupCard(
             .background(Brush.linearGradient(listOf(Color(0xFF38236C), Color(0xFF12345E)))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(28.dp))
+            Icon(icon, title, tint = VioletSoft, modifier = Modifier.size(28.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("$count faixas · $subtitle", color = TextMuted, fontSize = 12.sp, maxLines = 1)
         }
-        Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+        Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
     }
 }
 
@@ -2106,13 +2106,13 @@ private fun SmartGenreCard(
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(genre.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(genre.description, color = Color(0xFFB8C4DA), fontSize = 10.sp, maxLines = 1,
+            Text(genre.description, color = Color(0xFFB8C4DA), fontSize = 11.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            Text("$count faixas • atualização automática", color = Color(0xFF83D9D0), fontSize = 10.sp)
+            Text("$count faixas • atualização automática", color = Color(0xFF83D9D0), fontSize = 11.sp)
         }
-        Icon(Icons.Default.GraphicEq, null, tint = VioletSoft, modifier = Modifier.size(22.dp))
+        Icon(Icons.Default.GraphicEq, "Equalizador", tint = VioletSoft, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(5.dp))
-        Icon(Icons.Default.ChevronRight, null, tint = Color.White.copy(alpha = .75f))
+        Icon(Icons.Default.ChevronRight, "Abrir", tint = Color.White.copy(alpha = .75f))
     }
 }
 
@@ -2128,13 +2128,13 @@ private fun PlaylistCard(name: String, count: Int, countLabel: String = "música
             .background(Brush.linearGradient(listOf(Color(0xFF6C247D), Color(0xFF1B3572)))),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.QueueMusic, null, tint = Color.White, modifier = Modifier.size(25.dp))
+            Icon(Icons.Default.QueueMusic, "Fila de reprodução", tint = Color.White, modifier = Modifier.size(25.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(name, color = Color.White, fontWeight = FontWeight.SemiBold)
             Text("$count $countLabel", color = TextMuted, fontSize = 11.sp)
         }
-        Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+        Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
     }
 }
 
@@ -2146,13 +2146,13 @@ private fun FolderCard(path: String, count: Int, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.Folder, null, tint = VioletSoft, modifier = Modifier.size(34.dp))
+        Icon(Icons.Default.Folder, "Pasta", tint = VioletSoft, modifier = Modifier.size(34.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(path.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(path, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("$count itens", color = VioletSoft, fontSize = 11.sp)
-        Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+        Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
     }
 }
 
@@ -2172,9 +2172,9 @@ private fun RemoteSessionMiniBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Default.PlayCircle, null, tint = Cyan, modifier = Modifier.size(27.dp))
+        Icon(Icons.Default.PlayCircle, "Reproduzir", tint = Cyan, modifier = Modifier.size(27.dp))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(stringResource(R.string.background_playback), color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.background_playback), color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text(title, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onToggle) {
@@ -2230,18 +2230,18 @@ private fun MiniPlayer(
             TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (playing) stringResource(R.string.miniplayer_playing) else stringResource(R.string.miniplayer_paused), color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
+                    Text(if (playing) stringResource(R.string.miniplayer_playing) else stringResource(R.string.miniplayer_paused), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
                     if (playing) {
                         Spacer(Modifier.width(5.dp))
                         Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
                     }
                 }
                 Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1)
             }
             IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Faixa anterior", tint = Color.White) }
-            IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = VioletSoft) }
-            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
+            IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausar" else "Reproduzir", tint = VioletSoft) }
+            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Próxima faixa", tint = Color.White) }
         }
         LinearProgressIndicator(
             progress = { progress },
@@ -2311,7 +2311,7 @@ private fun TrackArtwork(track: AudioTrack, modifier: Modifier = Modifier) {
         Image(bitmap = artwork!!, contentDescription = "Capa de ${track.album}", modifier = modifier, contentScale = ContentScale.Crop)
     } else {
         Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF48248A), Color(0xFF102A58)))), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.GraphicEq, null, tint = Color(0xFFD9C4FF), modifier = Modifier.size(25.dp))
+            Icon(Icons.Default.GraphicEq, "Equalizador", tint = Color(0xFFD9C4FF), modifier = Modifier.size(25.dp))
         }
     }
 }
@@ -2582,7 +2582,7 @@ private fun NowPlayingDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.KeyboardArrowDown, "Fechar player", tint = Color.White) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stringResource(R.string.player_now_playing), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(stringResource(R.string.player_now_playing), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(stringResource(R.string.player_app_name), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                     }
                     IconButton(onClick = { showEqualizer = true }) {
@@ -2624,15 +2624,15 @@ private fun NowPlayingDialog(
                                 .clip(RoundedCornerShape(50))
                                 .background(Color(0xCC111A38))
                         ) {
-                            Icon(Icons.Default.GraphicEq, null, tint = VioletSoft)
+                            Icon(Icons.Default.GraphicEq, "Equalizador", tint = VioletSoft)
                             Spacer(Modifier.width(7.dp))
-                            Text(stringResource(R.string.spectrum_activate), color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp)
+                            Text(stringResource(R.string.spectrum_activate), color = Color.White, fontSize = 11.sp, letterSpacing = 1.sp)
                         }
                     } else if (spectrumCaptureMessage != null) {
                         Text(
                             spectrumCaptureMessage!!.uppercase(Locale.getDefault()),
                             color = TextMuted,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             letterSpacing = 1.1.sp,
                             maxLines = 2,
                             modifier = Modifier.align(Alignment.BottomCenter)
@@ -2670,7 +2670,7 @@ private fun NowPlayingDialog(
                         Text(
                             track.album,
                             color = VioletSoft,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2682,7 +2682,7 @@ private fun NowPlayingDialog(
                     ) {
                         Icon(
                             if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                            null,
+                            if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos",
                             tint = if (favorite) Violet else Color.White,
                             modifier = Modifier.size(26.dp)
                         )
@@ -2750,7 +2750,7 @@ private fun NowPlayingDialog(
 
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VolumeDown, null, tint = TextMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.VolumeDown, "Volume", tint = TextMuted, modifier = Modifier.size(18.dp))
                     Slider(
                         value = volume,
                         onValueChange = {
@@ -2761,7 +2761,7 @@ private fun NowPlayingDialog(
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                         colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Cyan, inactiveTrackColor = Color(0xFF48516D))
                     )
-                    Text("${speed}×", color = TextMuted, fontSize = 11.sp, modifier = Modifier.clickable {
+                    Text("${speed}×", color = TextMuted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp).clickable {
                         speed = when (speed) { 1f -> 1.25f; 1.25f -> 1.5f; 1.5f -> 2f; 2f -> 0.75f; else -> 1f }
                         player.setPlaybackSpeed(speed)
                     })
@@ -2769,17 +2769,17 @@ private fun NowPlayingDialog(
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     TextButton(onClick = onAddToPlaylist) {
-                        Icon(Icons.Default.PlaylistAdd, null, tint = VioletSoft)
+                        Icon(Icons.Default.PlaylistAdd, "Adicionar à playlist", tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(R.string.player_playlist), color = Color.White, fontSize = 11.sp)
                     }
                     TextButton(onClick = { showTimer = true }) {
-                        Icon(Icons.Default.Timer, null, tint = VioletSoft)
+                        Icon(Icons.Default.Timer, "Temporizador", tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(R.string.player_timer), color = Color.White, fontSize = 11.sp)
                     }
                     TextButton(onClick = { showQueue = !showQueue }) {
-                        Icon(Icons.Default.QueueMusic, null, tint = VioletSoft)
+                        Icon(Icons.Default.QueueMusic, "Fila de reprodução", tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(R.string.player_queue), color = Color.White, fontSize = 11.sp)
                     }
@@ -2787,7 +2787,7 @@ private fun NowPlayingDialog(
 
                 if (showQueue) {
                     Column(Modifier.fillMaxWidth().heightIn(max = 190.dp).clip(RoundedCornerShape(16.dp)).background(SurfaceDark).padding(10.dp)) {
-                        Text(stringResource(R.string.player_queue_title), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.player_queue_title), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         LazyColumn {
                             items(queue, key = { it.uri.toString() }) { item ->
                                 Row(
@@ -2801,7 +2801,7 @@ private fun NowPlayingDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(item.title, color = if (item.uri == track.uri) VioletSoft else Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                                    Text(item.artist, color = TextMuted, fontSize = 10.sp, maxLines = 1)
+                                    Text(item.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -2894,7 +2894,7 @@ private fun EqualizerDialog(
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.eq_title), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(stringResource(R.string.eq_title), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                         Text(stringResource(R.string.eq_subtitle), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = onDismiss) {
@@ -2909,7 +2909,7 @@ private fun EqualizerDialog(
                             .background(SurfaceDark).padding(18.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.Equalizer, null, tint = VioletSoft, modifier = Modifier.size(35.dp))
+                            Icon(Icons.Default.Equalizer, "Equalizador", tint = VioletSoft, modifier = Modifier.size(35.dp))
                             Spacer(Modifier.height(9.dp))
                             Text(
                                 state.message ?: "Inicie uma música para conectar o equalizador ao player.",
@@ -2926,13 +2926,13 @@ private fun EqualizerDialog(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(stringResource(R.string.eq_active), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text(stringResource(R.string.eq_active_sub), color = TextMuted, fontSize = 10.sp)
+                            Text(stringResource(R.string.eq_active_sub), color = TextMuted, fontSize = 11.sp)
                         }
                         Switch(checked = state.enabled, onCheckedChange = onEnabled)
                     }
 
                     Spacer(Modifier.height(13.dp))
-                    Text(stringResource(R.string.eq_presets), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(stringResource(R.string.eq_presets), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Spacer(Modifier.height(7.dp))
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2954,9 +2954,9 @@ private fun EqualizerDialog(
 
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.eq_manual), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text(stringResource(R.string.eq_manual), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Spacer(Modifier.weight(1f))
-                        Text("${state.minDb.toInt()} a +${state.maxDb.toInt()} dB", color = TextMuted, fontSize = 9.sp)
+                        Text("${state.minDb.toInt()} a +${state.maxDb.toInt()} dB", color = TextMuted, fontSize = 11.sp)
                     }
                     Column(
                         Modifier.fillMaxWidth().weight(1f, fill = false)
@@ -2986,7 +2986,7 @@ private fun EqualizerDialog(
                             }
                         }
                     }
-                    Text(stringResource(R.string.eq_note), color = TextMuted, fontSize = 9.sp)
+                    Text(stringResource(R.string.eq_note), color = TextMuted, fontSize = 11.sp)
                 }
             }
         }
@@ -2999,7 +2999,7 @@ private fun VideoPlaybackPanel(player: Player, title: String, onClose: () -> Uni
         Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
             IconButton(onClick = onFullscreen) { Icon(Icons.Default.Fullscreen, "Tela cheia", tint = VioletSoft) }
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, null, tint = VioletSoft) }
+            IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Fechar", tint = VioletSoft) }
         }
         AndroidView(
             factory = { context ->
@@ -3026,7 +3026,7 @@ private fun EmptyPanel(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
                 .border(1.dp, Violet.copy(alpha = .22f), RoundedCornerShape(21.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, null, tint = VioletSoft, modifier = Modifier.size(30.dp))
+            Icon(icon, title, tint = VioletSoft, modifier = Modifier.size(30.dp))
         }
         Spacer(Modifier.height(13.dp))
         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

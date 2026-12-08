@@ -41,7 +41,7 @@ internal object GaplinPalette {
 
     val TextPrimary = Color(0xFFF5F7FC)
     val TextSecondary = Color(0xFF9AA9C2)
-    val TextSubtle = Color(0xFF71819D)
+    val TextSubtle = Color(0xFF8296B4)
 
     val Positive = Color(0xFF57D6A5)
     val Warning = Color(0xFFF4C46B)
@@ -106,7 +106,7 @@ internal fun GaplinEyebrow(
         text = text.uppercase(),
         modifier = modifier,
         color = tint,
-        fontSize = 10.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.45.sp
     )
@@ -154,6 +154,6 @@ internal fun GaplinStatusPill(
                 .background(tint)
         )
         Spacer(Modifier.width(7.dp))
-        Text(text, color = tint, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
