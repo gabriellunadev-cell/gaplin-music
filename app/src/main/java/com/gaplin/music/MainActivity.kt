@@ -2060,8 +2060,9 @@ private fun MiniPlayer(
                 )
             }
             .clip(GaplinCorners.Control)
-            .background(SurfaceRaised)
-            .border(1.dp, Violet.copy(alpha = .30f), GaplinCorners.Control)
+            .background(SurfaceRaised.copy(alpha = 0.90f))
+            .background(GaplinPalette.GlassSurface)
+            .border(1.dp, Violet.copy(alpha = 0.45f), GaplinCorners.Control)
             .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
