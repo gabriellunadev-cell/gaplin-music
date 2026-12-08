@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -208,7 +209,7 @@ class FileManagerActivity : ComponentActivity() {
                 if (showDeleteConfirmation) {
                     AlertDialog(
                         onDismissRequest = { showDeleteConfirmation = false },
-                        title = { Text("Excluir arquivos selecionados?") },
+                        title = { Text(stringResource(R.string.fm_delete_title)) },
                         text = {
                             Text(
                                 "Você selecionou ${selectedUris.size} arquivo(s). O Android poderá pedir autorização para apagar itens da biblioteca. Esta ação não pode ser desfeita."
@@ -220,10 +221,10 @@ class FileManagerActivity : ComponentActivity() {
                                 showDeleteConfirmation = false
                                 selectedUris = emptySet()
                                 deleteFiles(files)
-                            }) { Text("Excluir") }
+                            }) { Text(stringResource(R.string.fm_delete)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancelar") }
+                            TextButton(onClick = { showDeleteConfirmation = false }) { Text(stringResource(R.string.fm_cancel)) }
                         }
                     )
                 }
@@ -231,10 +232,10 @@ class FileManagerActivity : ComponentActivity() {
                 statusMessage?.let { message ->
                     AlertDialog(
                         onDismissRequest = { statusMessage = null },
-                        title = { Text("Gerenciador de arquivos") },
+                        title = { Text(stringResource(R.string.fm_title)) },
                         text = { Text(message) },
                         confirmButton = {
-                            TextButton(onClick = { statusMessage = null }) { Text("Entendi") }
+                            TextButton(onClick = { statusMessage = null }) { Text(stringResource(R.string.fm_understood)) }
                         }
                     )
                 }

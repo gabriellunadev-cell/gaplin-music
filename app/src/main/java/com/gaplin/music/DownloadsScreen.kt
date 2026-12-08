@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import android.content.ComponentName
@@ -406,7 +407,7 @@ fun DownloadsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 GaplinEyebrow("Central de mídia")
-                Text("Downloads", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp)
+                Text(stringResource(R.string.downloads_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp)
                 Text(
                     if (downloadInProgress) "Sua transferência está ativa"
                     else downloaded.size.toString() + " arquivos disponíveis • " + engineVersion,
@@ -438,7 +439,7 @@ fun DownloadsScreen(
             ) {
                 Icon(Icons.Default.PlayArrow, null, tint = DownloadGreen)
                 Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
-                    Text("REPRODUZINDO EM SEGUNDO PLANO", color = DownloadGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.downloads_background), color = DownloadGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     Text(
                         remoteItem.mediaMetadata.title?.toString().orEmpty().ifBlank { "Conteúdo online" },
                         color = Color.White,
@@ -568,9 +569,9 @@ fun DownloadsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GaplinEyebrow("Descubra e salve")
-                    Text("Encontre sua próxima mídia", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("Pesquise ou cole um link de conteúdo que você tem autorização para salvar.", color = DownloadMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                    GaplinEyebrow(stringResource(R.string.downloads_eyebrow))
+                    Text(stringResource(R.string.downloads_search_title), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.downloads_search_sub), color = DownloadMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     Row(
                         Modifier.fillMaxWidth().clip(GaplinCorners.Control)
                             .background(Color(0xFF0B1427))
@@ -583,7 +584,7 @@ fun DownloadsScreen(
                             value = searchQuery,
                             onValueChange = { searchQuery = it; searchError = null },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("Música, artista ou link...", color = DownloadMuted) },
+                            placeholder = { Text(stringResource(R.string.downloads_search_hint), color = DownloadMuted) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { performSearch() }),
@@ -633,7 +634,7 @@ fun DownloadsScreen(
                             fontSize = 11.sp
                         )
                     } else {
-                        Text("Downloads disponíveis para conteúdos autorizados e sem DRM.", color = DownloadMuted, fontSize = 10.sp)
+                        Text(stringResource(R.string.downloads_legal_note), color = DownloadMuted, fontSize = 10.sp)
                     }
                     Row(
                         Modifier.fillMaxWidth().clip(GaplinCorners.Control)
@@ -694,14 +695,14 @@ fun DownloadsScreen(
                     ) {
                         CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("Pesquisando no YouTube...", color = DownloadMuted, fontSize = 13.sp)
+                        Text(stringResource(R.string.downloads_searching), color = DownloadMuted, fontSize = 13.sp)
                     }
                 } else if (results.isNotEmpty()) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("RESULTADOS • " + results.size, color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.downloads_results, results.size), color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = {
                             selectionMode = !selectionMode
                             if (!selectionMode) selectedDownloadItems = emptyMap()
@@ -763,7 +764,7 @@ fun DownloadsScreen(
                         )
                     }
                     if (visibleResults.isEmpty()) {
-                        Text("Nenhum resultado nesta categoria. Escolha outra aba.", color = DownloadMuted, fontSize = 12.sp)
+                        Text(stringResource(R.string.downloads_no_results), color = DownloadMuted, fontSize = 12.sp)
                     }
                 } else if (searchError != null) {
                     EmptyDownloadState(
@@ -794,7 +795,7 @@ fun DownloadsScreen(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("HISTÓRICO DA FILA", color = DownloadMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.downloads_queue_history), color = DownloadMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         TextButton(
                             onClick = {
@@ -804,7 +805,7 @@ fun DownloadsScreen(
                                 )
                             }
                         ) {
-                            Text("Limpar histórico", color = DownloadAccent, fontSize = 11.sp)
+                            Text(stringResource(R.string.downloads_clear_history), color = DownloadAccent, fontSize = 11.sp)
                         }
                     }
                     Column(
@@ -864,7 +865,7 @@ fun DownloadsScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(downloadMessage!!, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { downloadMessage = null }) { Text("OK", color = DownloadAccent) }
+                TextButton(onClick = { downloadMessage = null }) { Text(stringResource(R.string.downloads_ok), color = DownloadAccent) }
             }
         }
     }
@@ -889,9 +890,9 @@ fun DownloadsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     if (choice.audioOnly) {
-                        Text("ÁUDIO • escolha o formato", color = DownloadAccent, fontSize = 10.sp,
+                        Text(stringResource(R.string.downloads_audio_format), color = DownloadAccent, fontSize = 10.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                        Text("O áudio será extraído e salvo na sua biblioteca. O MP3 é convertido pelo FFmpeg integrado.", fontSize = 11.sp)
+                        Text(stringResource(R.string.downloads_audio_note), fontSize = 11.sp)
                         listOf(
                             "mp3" to "MP3 • alta qualidade V0",
                             "m4a" to "M4A • áudio AAC original"
@@ -912,9 +913,9 @@ fun DownloadsScreen(
                             }
                         }
                     } else {
-                        Text("VÍDEO • escolha a resolução máxima", color = DownloadAccent, fontSize = 10.sp,
+                        Text(stringResource(R.string.downloads_video_format), color = DownloadAccent, fontSize = 10.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = .8.sp)
-                        Text("O Gaplin seleciona a melhor qualidade disponível até o limite escolhido. A resolução real depende da fonte.",
+                        Text(stringResource(R.string.downloads_video_note),
                             fontSize = 11.sp)
                         listOf(
                             2160 to "4K • até 2160p",
@@ -966,7 +967,7 @@ fun DownloadsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDownloadChoice = null }) {
-                    Text("Cancelar", color = DownloadMuted)
+                    Text(stringResource(R.string.downloads_cancel), color = DownloadMuted)
                 }
             }
         )
@@ -1159,7 +1160,7 @@ private fun DownloadDetail(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
                 )
-                Text("Confira, reproduza ou adicione à fila", color = DownloadMuted, fontSize = 10.sp)
+                Text(stringResource(R.string.downloads_check_hint), color = DownloadMuted, fontSize = 10.sp)
             }
         }
         Column(
@@ -1278,7 +1279,7 @@ private fun DownloadDetail(
                 ) {
                     Icon(Icons.Default.Download, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Adicionar playlist inteira à fila")
+                    Text(stringResource(R.string.downloads_add_playlist))
                 }
                 OutlinedButton(
                     onClick = onDownloadAudio,
@@ -1289,7 +1290,7 @@ private fun DownloadDetail(
                 ) {
                     Icon(Icons.Default.Headphones, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Baixar áudio da playlist")
+                    Text(stringResource(R.string.downloads_playlist_audio))
                 }
             }
 
@@ -1327,7 +1328,7 @@ private fun DownloadDetail(
                 ) {
                     CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("Carregando vídeos...", color = DownloadMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.downloads_loading_videos), color = DownloadMuted, fontSize = 12.sp)
                 }
                 collectionError != null -> EmptyDownloadState(
                     title = "Lista indisponível",
@@ -1478,7 +1479,7 @@ private fun InlineRemoteMediaPreview(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(30.dp))
-                Text("Conectando ao player...", color = Color.White, fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_connecting), color = Color.White, fontSize = 11.sp)
             }
         }
 
@@ -1505,7 +1506,7 @@ private fun InlineRemoteMediaPreview(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 TextButton(onClick = { retryKey++ }) {
-                    Text("Tentar novamente", color = DownloadAccent)
+                    Text(stringResource(R.string.downloads_retry), color = DownloadAccent)
                 }
             }
         }
@@ -1534,10 +1535,10 @@ private fun DownloadBatchActions(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("$count conteúdo(s) selecionado(s)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.downloads_selected, count), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onClear) {
-                Text("Limpar", color = DownloadMuted, fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_clear_selection), color = DownloadMuted, fontSize = 11.sp)
             }
             OutlinedButton(
                 onClick = onAudio,
@@ -1546,7 +1547,7 @@ private fun DownloadBatchActions(
             ) {
                 Icon(Icons.Default.Headphones, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Áudio", fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_audio), fontSize = 11.sp)
             }
             Button(
                 onClick = onVideo,
@@ -1556,7 +1557,7 @@ private fun DownloadBatchActions(
             ) {
                 Icon(Icons.Default.Download, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Vídeos", fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_videos), fontSize = 11.sp)
             }
         }
         Text(
@@ -1653,7 +1654,7 @@ private fun DownloadTaskCard(
                 modifier = Modifier.align(Alignment.End),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
             ) {
-                Text("Pausar download • manter progresso", color = DownloadPink, fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_pause_keep), color = DownloadPink, fontSize = 11.sp)
             }
         }
         if (task.error != null) {
@@ -1690,7 +1691,7 @@ private fun DownloadedFileCard(file: DownloadedMedia, onPlay: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(file.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(file.fileName, color = DownloadMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("Concluído", color = DownloadGreen, fontSize = 10.sp)
+            Text(stringResource(R.string.downloads_done), color = DownloadGreen, fontSize = 10.sp)
         }
         IconButton(onClick = onPlay) {
             Icon(Icons.Default.PlayArrow, "Reproduzir", tint = DownloadAccent, modifier = Modifier.size(27.dp))

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -514,7 +515,7 @@ class MainActivity : ComponentActivity() {
                                 onRefresh = { scanLibrary(forceRefresh = true) }
                             )
                             AppTab.MUSIC -> {
-                                ScreenHeading("Sua música", "${catalog.audio.size} faixas na biblioteca")
+                                ScreenHeading(stringResource(R.string.music_title), "${catalog.audio.size} faixas na biblioteca")
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
@@ -530,7 +531,7 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Selecionar / excluir", fontSize = 10.sp)
+                                        Text(stringResource(R.string.dialog_select_delete), fontSize = 10.sp)
                                     }
                                 }
                                 Row(
@@ -665,7 +666,7 @@ class MainActivity : ComponentActivity() {
                                                 contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp)
                                             ) {
                                                 item(key = "smart-mixes-title") {
-                                                    Text("MIXES PARA VOCÊ", color = VioletSoft, fontSize = 10.sp,
+                                                    Text(stringResource(R.string.mixes_title), color = VioletSoft, fontSize = 10.sp,
                                                         fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                                 }
                                                 items(mixes, key = { it.id }) { mix ->
@@ -680,9 +681,9 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 item(key = "detected-genres-title") {
                                                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                        Text("GÊNEROS DETECTADOS", color = VioletSoft, fontSize = 10.sp,
+                                                        Text(stringResource(R.string.genres_title), color = VioletSoft, fontSize = 10.sp,
                                                             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                                        Text("Playlists que se organizam conforme as músicas da sua biblioteca.",
+                                                        Text(stringResource(R.string.mixes_sub),
                                                             color = TextMuted, fontSize = 11.sp)
                                                     }
                                                 }
@@ -724,22 +725,22 @@ class MainActivity : ComponentActivity() {
                                             AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                                         } else {
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("Suas playlists", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                Text(stringResource(R.string.playlists_title), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                                 FilledTonalButton(onClick = { newPlaylistName = ""; trackToAdd = null; showCreatePlaylist = true }) {
                                                     Icon(Icons.Default.Add, null)
-                                                    Text("Criar")
+                                                    Text(stringResource(R.string.dialog_create))
                                                 }
                                             }
                                             val devicePlaylists = catalog.playlists
                                             if (devicePlaylists.isNotEmpty()) {
-                                                Text("Encontradas automaticamente", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(stringResource(R.string.playlists_auto), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                                 LazyColumn(modifier = Modifier.heightIn(max = 250.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     items(devicePlaylists, key = { it.id }) { item ->
                                                         PlaylistCard(item.name, item.tracks.size) { selectedDevicePlaylistId = item.id }
                                                     }
                                                 }
                                             }
-                                            Text("Criadas no Gaplin", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.playlists_created), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                             if (playlists.isEmpty() && devicePlaylists.isEmpty()) {
                                                 EmptyPanel(Icons.Default.QueueMusic, "Nenhuma playlist encontrada", "O Gaplin procura M3U, M3U8, PLS e WPL nas pastas autorizadas e nas playlists indexadas pelo Android.")
                                             }
@@ -786,23 +787,23 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             AppTab.FAVORITES -> {
-                                ScreenHeading("Sua coleção", "${favoriteUris.size} músicas salvas")
+                                ScreenHeading(stringResource(R.string.favorites_title), "${favoriteUris.size} músicas salvas")
                                 val favorites = catalog.audio.filter { it.uri.toString() in favoriteUris }
                                 if (favorites.isEmpty()) EmptyPanel(
-                                    Icons.Default.FavoriteBorder, "Seus favoritos começam aqui",
-                                    "Use o coração ao lado de uma música para guardá-la nesta coleção."
+                                    Icons.Default.FavoriteBorder, stringResource(R.string.favorites_empty_title),
+                                    stringResource(R.string.favorites_empty_sub)
                                 ) else AudioList(favorites, currentAudio, favoriteUris, { playAudio(it, favorites) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
                             }
                             AppTab.FILES -> {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text("Explorador de mídia", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.files_title), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                                         Text("${catalog.folders.size} pastas indexadas", color = TextMuted, fontSize = 12.sp)
                                     }
                                     OutlinedButton(onClick = { folderPicker.launch(selectedTreeUri) }) {
                                         Icon(Icons.Default.CreateNewFolder, null, modifier = Modifier.size(17.dp))
                                         Spacer(Modifier.width(5.dp))
-                                        Text("Adicionar pasta", fontSize = 11.sp)
+                                        Text(stringResource(R.string.files_add_folder), fontSize = 11.sp)
                                     }
                                 }
                                 if (selectedTreeUri != null) {
@@ -817,7 +818,7 @@ class MainActivity : ComponentActivity() {
                                         selectedTreeUri = null
                                         getSharedPreferences("gaplin_music", MODE_PRIVATE).edit().remove("media_tree_uri").apply()
                                         scanLibrary(forceRefresh = true)
-                                    }) { Text("Remover pasta selecionada", color = VioletSoft, fontSize = 11.sp) }
+                                    }) { Text(stringResource(R.string.files_remove_folder), color = VioletSoft, fontSize = 11.sp) }
                                 }
                                 SearchBox(search) { search = it }
                                 val folders = catalog.folders.filter { it.contains(search, true) }
@@ -843,7 +844,7 @@ class MainActivity : ComponentActivity() {
                                     val folderAudio = catalog.audio.filter { it.folderPath == selectedFolder }
                                     val folderVideos = catalog.videos.filter { it.folderPath == selectedFolder }
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
-                                        if (folderAudio.isNotEmpty()) item { Text("MÚSICAS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                        if (folderAudio.isNotEmpty()) item { Text(stringResource(R.string.section_music), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderAudio, key = { it.uri.toString() }) { track ->
                                             AudioRow(
                                                 track = track,
@@ -856,7 +857,7 @@ class MainActivity : ComponentActivity() {
                                                 onSelect = { toggleContentSelection(track.uri.toString()) }
                                             )
                                         }
-                                        if (folderVideos.isNotEmpty()) item { Text("VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                        if (folderVideos.isNotEmpty()) item { Text(stringResource(R.string.section_videos), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                         items(folderVideos, key = { it.uri.toString() }) { video ->
                                             VideoRow(video, selected = video.uri.toString() in selectedContentUris, onToggleSelection = { toggleContentSelection(video.uri.toString()) }) { if (selectedContentUris.isEmpty()) playVideo(video) else toggleContentSelection(video.uri.toString()) }
                                         }
@@ -910,7 +911,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                             AppTab.VIDEOS -> {
-                                ScreenHeading("Filmes e séries", "${catalog.videos.size} vídeos encontrados")
+                                ScreenHeading(stringResource(R.string.videos_title), "${catalog.videos.size} vídeos encontrados")
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
@@ -926,11 +927,11 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         Icon(Icons.Default.FolderOpen, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Selecionar / excluir", fontSize = 11.sp)
+                                        Text(stringResource(R.string.dialog_select_delete), fontSize = 11.sp)
                                     }
                                 }
                                 if (catalog.videoPlaylists.isNotEmpty() && selectedSeries == null) {
-                                    Text("PLAYLISTS DE VÍDEO", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.section_video_playlists), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(catalog.videoPlaylists, key = { "video-playlist:${it.id}" }) { playlist ->
                                             PlaylistCard(playlist.name, playlist.videos.size, "vídeos") {
@@ -970,13 +971,13 @@ class MainActivity : ComponentActivity() {
                                 } else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
                                     if (filtered.isNotEmpty()) {
                                         if (movieItems.isNotEmpty()) {
-                                            item { Text("FILMES E VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                            item { Text(stringResource(R.string.section_movies), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                             items(movieItems, key = { "movie:${it.uri}" }) { video ->
                                                 VideoRow(video, onPlay = { playVideo(video) })
                                             }
                                         }
                                         if (grouped.isNotEmpty()) {
-                                            item { Text("SÉRIES E TEMPORADAS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                            item { Text(stringResource(R.string.section_series), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                             items(grouped.keys.toList(), key = { "series:$it" }) { series ->
                                                 SeriesCard(series, grouped[series].orEmpty(), onClick = { selectedSeries = series })
                                             }
@@ -1065,10 +1066,10 @@ class MainActivity : ComponentActivity() {
                         if (showPlaylistPicker && trackToAdd != null) {
                             AlertDialog(
                                 onDismissRequest = { showPlaylistPicker = false; trackToAdd = null },
-                                title = { Text("Adicionar à playlist") },
+                                title = { Text(stringResource(R.string.dialog_add_to_playlist)) },
                                 text = {
                                     if (playlists.isEmpty()) {
-                                        Text("Você ainda não criou playlists.")
+                                        Text(stringResource(R.string.dialog_no_playlists))
                                     } else {
                                         Column {
                                             playlists.forEach { playlist ->
@@ -1092,10 +1093,10 @@ class MainActivity : ComponentActivity() {
                                         showPlaylistPicker = false
                                         newPlaylistName = ""
                                         showCreatePlaylist = true
-                                    }) { Text("Nova playlist") }
+                                    }) { Text(stringResource(R.string.dialog_new_playlist)) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showPlaylistPicker = false; trackToAdd = null }) { Text("Fechar") }
+                                    TextButton(onClick = { showPlaylistPicker = false; trackToAdd = null }) { Text(stringResource(R.string.dialog_close)) }
                                 }
                             )
                         }
@@ -1103,12 +1104,12 @@ class MainActivity : ComponentActivity() {
                         if (showCreatePlaylist) {
                             AlertDialog(
                                 onDismissRequest = { showCreatePlaylist = false; trackToAdd = null },
-                                title = { Text("Criar playlist") },
+                                title = { Text(stringResource(R.string.dialog_create_playlist)) },
                                 text = {
                                     OutlinedTextField(
                                         value = newPlaylistName,
                                         onValueChange = { newPlaylistName = it.take(40) },
-                                        label = { Text("Nome da playlist") },
+                                        label = { Text(stringResource(R.string.dialog_playlist_name)) },
                                         singleLine = true
                                     )
                                 },
@@ -1121,10 +1122,10 @@ class MainActivity : ComponentActivity() {
                                             trackToAdd = null
                                             showCreatePlaylist = false
                                         }
-                                    ) { Text("Criar") }
+                                    ) { Text(stringResource(R.string.dialog_create)) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showCreatePlaylist = false; trackToAdd = null }) { Text("Cancelar") }
+                                    TextButton(onClick = { showCreatePlaylist = false; trackToAdd = null }) { Text(stringResource(R.string.dialog_cancel)) }
                                 }
                             )
                         }
@@ -1412,7 +1413,7 @@ private fun TopBrand(onRefresh: () -> Unit) {
                 letterSpacing = 1.1.sp
             )
             Text(
-                "MÚSICA  •  VÍDEO  •  DOWNLOADS",
+                stringResource(R.string.brand_tagline),
                 color = TextMuted,
                 fontSize = 8.sp,
                 letterSpacing = .45.sp
@@ -1445,20 +1446,20 @@ private fun MoreScreen(
     onManager: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
-        ScreenHeading("Mais do Gaplin", "Acesse suas ferramentas e coleções")
-        MoreOptionCard("Painel inicial", "Resumo da sua biblioteca", Icons.Default.Home, onHome)
-        MoreOptionCard("Explorador de pastas", "Áudio e vídeo organizados por diretório", Icons.Default.FolderOpen, onFolders)
-        MoreOptionCard("Favoritos", "Suas músicas salvas", Icons.Default.Favorite, onFavorites)
+        ScreenHeading(stringResource(R.string.more_title), stringResource(R.string.more_subtitle))
+        MoreOptionCard(stringResource(R.string.more_home), stringResource(R.string.more_home_sub), Icons.Default.Home, onHome)
+        MoreOptionCard(stringResource(R.string.more_folders), stringResource(R.string.more_folders_sub), Icons.Default.FolderOpen, onFolders)
+        MoreOptionCard(stringResource(R.string.more_favorites), stringResource(R.string.more_favorites_sub), Icons.Default.Favorite, onFavorites)
         MoreOptionCard(
-            "Gerenciador inteligente",
-            "Selecionar, mover, excluir e encontrar arquivos duplicados",
+            stringResource(R.string.more_manager),
+            stringResource(R.string.more_manager_sub),
             Icons.Default.FolderOpen,
             onManager
         )
         Spacer(Modifier.height(20.dp))
         Spacer(Modifier.height(10.dp))
         GaplinEyebrow("Gaplin Music")
-        Text("Sua mídia. Seu espaço. Sua experiência.", color = TextMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.more_slogan), color = TextMuted, fontSize = 12.sp)
     }
 }
 
@@ -1516,13 +1517,13 @@ private fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     GaplinStatusPill("Biblioteca local", GaplinPalette.Secondary)
                     GaplinGradientTitle(
-                        "Seu entretenimento.\nDo seu jeito.",
+                        stringResource(R.string.home_hero_title),
                         fontSize = 25.sp,
                         lineHeight = 30.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Músicas, filmes e séries organizados em um só lugar.",
+                        stringResource(R.string.home_hero_subtitle),
                         color = TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -1537,7 +1538,7 @@ private fun HomeScreen(
                         ) {
                             Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Músicas", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.home_music), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(
                             onClick = onVideos,
@@ -1548,7 +1549,7 @@ private fun HomeScreen(
                         ) {
                             Icon(Icons.Default.Movie, null, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Vídeos", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.home_videos), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1556,9 +1557,9 @@ private fun HomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StatCard("MÚSICAS", catalog.audio.size.toString(), Icons.Default.MusicNote, Modifier.weight(1f))
-                StatCard("VÍDEOS", catalog.videos.size.toString(), Icons.Default.Movie, Modifier.weight(1f))
-                StatCard("PASTAS", catalog.folders.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
+                StatCard(stringResource(R.string.stat_music), catalog.audio.size.toString(), Icons.Default.MusicNote, Modifier.weight(1f))
+                StatCard(stringResource(R.string.stat_videos), catalog.videos.size.toString(), Icons.Default.Movie, Modifier.weight(1f))
+                StatCard(stringResource(R.string.stat_folders), catalog.folders.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
             }
         }
         item {
@@ -1576,17 +1577,17 @@ private fun HomeScreen(
                     Icon(Icons.Default.FolderOpen, null, tint = VioletSoft, modifier = Modifier.size(21.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Explorador de arquivos", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("Navegue por pastas de áudio e vídeo", color = TextMuted, fontSize = 11.sp)
+                    Text(stringResource(R.string.home_explorer_title), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(stringResource(R.string.home_explorer_subtitle), color = TextMuted, fontSize = 11.sp)
                 }
                 Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Adicionados recentemente", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_recent), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onRefresh) { Text("Atualizar", color = VioletSoft) }
+                TextButton(onClick = onRefresh) { Text(stringResource(R.string.home_refresh), color = VioletSoft) }
             }
         }
         items(catalog.audio.take(5), key = { "home:${it.uri}" }) { track ->
@@ -1667,7 +1668,7 @@ private fun SearchBox(value: String, onChange: (String) -> Unit) {
             value = value,
             onValueChange = onChange,
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            placeholder = { Text("Buscar nesta biblioteca", color = TextMuted) },
+            placeholder = { Text(stringResource(R.string.home_search_hint), color = TextMuted) },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = VioletSoft) },
             singleLine = true,
             shape = shape,
@@ -1752,7 +1753,7 @@ private fun AudioRow(
             Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isCurrent) {
-                    Text("SELECIONADA", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
+                    Text(stringResource(R.string.selected_label), color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
                     Spacer(Modifier.width(5.dp))
                 }
                 Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2026,7 +2027,7 @@ private fun RemoteSessionMiniBar(
     ) {
         Icon(Icons.Default.PlayCircle, null, tint = Cyan, modifier = Modifier.size(27.dp))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text("REPRODUÇÃO EM SEGUNDO PLANO", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.background_playback), color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             Text(title, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onToggle) {
@@ -2082,7 +2083,7 @@ private fun MiniPlayer(
             TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (playing) "TOCANDO AGORA" else "PAUSADO", color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
+                    Text(if (playing) stringResource(R.string.miniplayer_playing) else stringResource(R.string.miniplayer_paused), color = VioletSoft, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
                     if (playing) {
                         Spacer(Modifier.width(5.dp))
                         Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
@@ -2434,8 +2435,8 @@ private fun NowPlayingDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.KeyboardArrowDown, "Fechar player", tint = Color.White) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("TOCANDO AGORA", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text("GAPLIN MUSIC", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.player_now_playing), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(stringResource(R.string.player_app_name), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
                     }
                     IconButton(onClick = { showEqualizer = true }) {
                         Icon(Icons.Default.Equalizer, "Equalizador de áudio", tint = VioletSoft)
@@ -2478,7 +2479,7 @@ private fun NowPlayingDialog(
                         ) {
                             Icon(Icons.Default.GraphicEq, null, tint = VioletSoft)
                             Spacer(Modifier.width(7.dp))
-                            Text("ATIVAR ESPECTRO REAL", color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp)
+                            Text(stringResource(R.string.spectrum_activate), color = Color.White, fontSize = 10.sp, letterSpacing = 1.sp)
                         }
                     } else if (spectrumCaptureMessage != null) {
                         Text(
@@ -2623,23 +2624,23 @@ private fun NowPlayingDialog(
                     TextButton(onClick = onAddToPlaylist) {
                         Icon(Icons.Default.PlaylistAdd, null, tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
-                        Text("Playlist", color = Color.White, fontSize = 11.sp)
+                        Text(stringResource(R.string.player_playlist), color = Color.White, fontSize = 11.sp)
                     }
                     TextButton(onClick = { showTimer = true }) {
                         Icon(Icons.Default.Timer, null, tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
-                        Text("Temporizador", color = Color.White, fontSize = 11.sp)
+                        Text(stringResource(R.string.player_timer), color = Color.White, fontSize = 11.sp)
                     }
                     TextButton(onClick = { showQueue = !showQueue }) {
                         Icon(Icons.Default.QueueMusic, null, tint = VioletSoft)
                         Spacer(Modifier.width(5.dp))
-                        Text("Fila", color = Color.White, fontSize = 11.sp)
+                        Text(stringResource(R.string.player_queue), color = Color.White, fontSize = 11.sp)
                     }
                 }
 
                 if (showQueue) {
                     Column(Modifier.fillMaxWidth().heightIn(max = 190.dp).clip(RoundedCornerShape(16.dp)).background(SurfaceDark).padding(10.dp)) {
-                        Text("FILA DE REPRODUÇÃO", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.player_queue_title), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         LazyColumn {
                             items(queue, key = { it.uri.toString() }) { item ->
                                 Row(
@@ -2666,7 +2667,7 @@ private fun NowPlayingDialog(
     if (showSpectrumPermissionInfo) {
         AlertDialog(
             onDismissRequest = { showSpectrumPermissionInfo = false },
-            title = { Text("Espectro de áudio em tempo real") },
+            title = { Text(stringResource(R.string.spectrum_title)) },
             text = {
                 Text(
                     "O Android exige a permissão de áudio para disponibilizar a análise FFT da sessão que o Gaplin Music está reproduzindo. O aplicativo processa os níveis de frequência em memória para animar as ondas; não grava nem salva esses dados."
@@ -2676,10 +2677,10 @@ private fun NowPlayingDialog(
                 TextButton(onClick = {
                     showSpectrumPermissionInfo = false
                     onRequestSpectrumPermission()
-                }) { Text("Ativar espectro") }
+                }) { Text(stringResource(R.string.spectrum_enable)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSpectrumPermissionInfo = false }) { Text("Agora não") }
+                TextButton(onClick = { showSpectrumPermissionInfo = false }) { Text(stringResource(R.string.spectrum_later)) }
             }
         )
     }
@@ -2697,12 +2698,12 @@ private fun NowPlayingDialog(
     if (showTimer) {
         AlertDialog(
             onDismissRequest = { showTimer = false },
-            title = { Text("Temporizador de sono") },
+            title = { Text(stringResource(R.string.sleep_title)) },
             text = {
                 OutlinedTextField(
                     value = timerMinutes,
                     onValueChange = { timerMinutes = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Minutos") },
+                    label = { Text(stringResource(R.string.sleep_minutes)) },
                     singleLine = true
                 )
             },
@@ -2711,13 +2712,13 @@ private fun NowPlayingDialog(
                     val minutes = timerMinutes.toIntOrNull()?.coerceIn(1, 240) ?: 30
                     onStartTimer(minutes)
                     showTimer = false
-                }) { Text("Iniciar") }
+                }) { Text(stringResource(R.string.sleep_start)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     onCancelTimer()
                     showTimer = false
-                }) { Text("Cancelar timer") }
+                }) { Text(stringResource(R.string.sleep_cancel)) }
             }
         )
     }
@@ -2746,8 +2747,8 @@ private fun EqualizerDialog(
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("EQUALIZADOR", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Text("Seu som, do seu jeito", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.eq_title), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text(stringResource(R.string.eq_subtitle), color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, "Fechar equalizador", tint = TextMuted)
@@ -2777,14 +2778,14 @@ private fun EqualizerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Equalizador ativo", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Processamento na sessão de áudio atual", color = TextMuted, fontSize = 10.sp)
+                            Text(stringResource(R.string.eq_active), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(stringResource(R.string.eq_active_sub), color = TextMuted, fontSize = 10.sp)
                         }
                         Switch(checked = state.enabled, onCheckedChange = onEnabled)
                     }
 
                     Spacer(Modifier.height(13.dp))
-                    Text("PREDEFINIÇÕES", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(stringResource(R.string.eq_presets), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Spacer(Modifier.height(7.dp))
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2806,7 +2807,7 @@ private fun EqualizerDialog(
 
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("AJUSTE MANUAL", color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text(stringResource(R.string.eq_manual), color = VioletSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                         Spacer(Modifier.weight(1f))
                         Text("${state.minDb.toInt()} a +${state.maxDb.toInt()} dB", color = TextMuted, fontSize = 9.sp)
                     }
@@ -2838,7 +2839,7 @@ private fun EqualizerDialog(
                             }
                         }
                     }
-                    Text("As alterações afetam a reprodução deste aplicativo.", color = TextMuted, fontSize = 9.sp)
+                    Text(stringResource(R.string.eq_note), color = TextMuted, fontSize = 9.sp)
                 }
             }
         }

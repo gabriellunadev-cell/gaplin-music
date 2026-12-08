@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos da interface do Gaplin Music (1.4.42, Lote 1).
+     As telas principais usam stringResource(); os textos restantes
+     ainda literais em Kotlin serão migrados nos próximos lotes. -->
+<resources>
+    <string name="app_name">Gaplin Music</string>
+
+    <!-- Marca / topo -->
+    <string name="brand_tagline">MÚSICA  •  VÍDEO  •  DOWNLOADS</string>
+
+    <!-- Início -->
+    <string name="home_hero_title">Seu entretenimento.\nDo seu jeito.</string>
+    <string name="home_hero_subtitle">Músicas, filmes e séries organizados em um só lugar.</string>
+    <string name="home_music">Músicas</string>
+    <string name="home_videos">Vídeos</string>
+    <string name="home_recent">Adicionados recentemente</string>
+    <string name="home_refresh">Atualizar</string>
+    <string name="home_search_hint">Buscar nesta biblioteca</string>
+    <string name="home_explorer_title">Explorador de arquivos</string>
+    <string name="home_explorer_subtitle">Navegue por pastas de áudio e vídeo</string>
+    <string name="stat_music">MÚSICAS</string>
+    <string name="stat_videos">VÍDEOS</string>
+    <string name="stat_folders">PASTAS</string>
+
+    <!-- Biblioteca / seções -->
+    <string name="music_title">Sua música</string>
+    <string name="videos_title">Filmes e séries</string>
+    <string name="favorites_title">Sua coleção</string>
+    <string name="favorites_empty_title">Seus favoritos começam aqui</string>
+    <string name="favorites_empty_sub">Use o coração ao lado de uma música para guardá-la nesta coleção.</string>
+    <string name="files_title">Explorador de mídia</string>
+    <string name="files_add_folder">Adicionar pasta</string>
+    <string name="files_remove_folder">Remover pasta selecionada</string>
+    <string name="section_music">MÚSICAS</string>
+    <string name="section_videos">VÍDEOS</string>
+    <string name="section_video_playlists">PLAYLISTS DE VÍDEO</string>
+    <string name="section_movies">FILMES E VÍDEOS</string>
+    <string name="section_series">SÉRIES E TEMPORADAS</string>
+    <string name="mixes_title">MIXES PARA VOCÊ</string>
+    <string name="mixes_sub">Playlists que se organizam conforme as músicas da sua biblioteca.</string>
+    <string name="genres_title">GÊNEROS DETECTADOS</string>
+    <string name="playlists_title">Suas playlists</string>
+    <string name="playlists_auto">Encontradas automaticamente</string>
+    <string name="playlists_created">Criadas no Gaplin</string>
+    <string name="selected_label">SELECIONADA</string>
+
+    <!-- Mais -->
+    <string name="more_title">Mais do Gaplin</string>
+    <string name="more_subtitle">Acesse suas ferramentas e coleções</string>
+    <string name="more_home">Painel inicial</string>
+    <string name="more_home_sub">Resumo da sua biblioteca</string>
+    <string name="more_folders">Explorador de pastas</string>
+    <string name="more_folders_sub">Áudio e vídeo organizados por diretório</string>
+    <string name="more_favorites">Favoritos</string>
+    <string name="more_favorites_sub">Suas músicas salvas</string>
+    <string name="more_manager">Gerenciador inteligente</string>
+    <string name="more_manager_sub">Selecionar, mover, excluir e encontrar arquivos duplicados</string>
+    <string name="more_slogan">Sua mídia. Seu espaço. Sua experiência.</string>
+    <string name="more_about">Sobre e licenças</string>
+    <string name="more_about_sub">Versão, privacidade e licenças de código aberto</string>
+    <string name="more_version">Versão %1$s</string>
+
+    <!-- Mini player / player -->
+    <string name="miniplayer_playing">TOCANDO AGORA</string>
+    <string name="miniplayer_paused">PAUSADO</string>
+    <string name="player_now_playing">TOCANDO AGORA</string>
+    <string name="player_app_name">GAPLIN MUSIC</string>
+    <string name="background_playback">REPRODUÇÃO EM SEGUNDO PLANO</string>
+    <string name="player_playlist">Playlist</string>
+    <string name="player_timer">Temporizador</string>
+    <string name="player_queue">Fila</string>
+    <string name="player_queue_title">FILA DE REPRODUÇÃO</string>
+    <string name="spectrum_activate">ATIVAR ESPECTRO REAL</string>
+    <string name="spectrum_title">Espectro de áudio em tempo real</string>
+    <string name="spectrum_enable">Ativar espectro</string>
+    <string name="spectrum_later">Agora não</string>
+    <string name="sleep_title">Temporizador de sono</string>
+    <string name="sleep_minutes">Minutos</string>
+    <string name="sleep_start">Iniciar</string>
+    <string name="sleep_cancel">Cancelar timer</string>
+    <string name="eq_title">EQUALIZADOR</string>
+    <string name="eq_subtitle">Seu som, do seu jeito</string>
+    <string name="eq_active">Equalizador ativo</string>
+    <string name="eq_active_sub">Processamento na sessão de áudio atual</string>
+    <string name="eq_presets">PREDEFINIÇÕES</string>
+    <string name="eq_manual">AJUSTE MANUAL</string>
+    <string name="eq_note">As alterações afetam a reprodução deste aplicativo.</string>
+
+    <!-- Diálogos -->
+    <string name="dialog_add_to_playlist">Adicionar à playlist</string>
+    <string name="dialog_no_playlists">Você ainda não criou playlists.</string>
+    <string name="dialog_new_playlist">Nova playlist</string>
+    <string name="dialog_create_playlist">Criar playlist</string>
+    <string name="dialog_playlist_name">Nome da playlist</string>
+    <string name="dialog_create">Criar</string>
+    <string name="dialog_cancel">Cancelar</string>
+    <string name="dialog_close">Fechar</string>
+    <string name="dialog_select_delete">Selecionar / excluir</string>
+
+    <!-- Sobre / licenças -->
+    <string name="about_title">Sobre o Gaplin Music</string>
+    <string name="about_licenses_title">Licenças de código aberto</string>
+    <string name="about_privacy">Política de privacidade</string>
+    <string name="about_privacy_note">A política de privacidade ainda está sendo publicada neste endereço.</string>
+    <string name="about_gpl_note">Este aplicativo é licenciado sob a GNU General Public License v3.0. Os avisos de terceiros do motor de downloads estão abaixo.</string>
+
+    <!-- Downloads -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_background">REPRODUZINDO EM SEGUNDO PLANO</string>
+    <string name="downloads_eyebrow">Descubra e salve</string>
+    <string name="downloads_search_title">Encontre sua próxima mídia</string>
+    <string name="downloads_search_sub">Pesquise ou cole um link de conteúdo que você tem autorização para salvar.</string>
+    <string name="downloads_search_hint">Música, artista ou link...</string>
+    <string name="downloads_legal_note">Downloads disponíveis para conteúdos autorizados e sem DRM.</string>
+    <string name="downloads_searching">Pesquisando no YouTube...</string>
+    <string name="downloads_results">RESULTADOS • %1$d</string>
+    <string name="downloads_no_results">Nenhum resultado nesta categoria. Escolha outra aba.</string>
+    <string name="downloads_queue_history">HISTÓRICO DA FILA</string>
+    <string name="downloads_clear_history">Limpar histórico</string>
+    <string name="downloads_ok">OK</string>
+    <string name="downloads_audio_format">ÁUDIO • escolha o formato</string>
+    <string name="downloads_audio_note">O áudio será extraído e salvo na sua biblioteca. O MP3 é convertido pelo FFmpeg integrado.</string>
+    <string name="downloads_video_format">VÍDEO • escolha a resolução máxima</string>
+    <string name="downloads_video_note">O Gaplin seleciona a melhor qualidade disponível até o limite escolhido. A resolução real depende da fonte.</string>
+    <string name="downloads_cancel">Cancelar</string>
+    <string name="downloads_check_hint">Confira, reproduza ou adicione à fila</string>
+    <string name="downloads_add_playlist">Adicionar playlist inteira à fila</string>
+    <string name="downloads_playlist_audio">Baixar áudio da playlist</string>
+    <string name="downloads_loading_videos">Carregando vídeos...</string>
+    <string name="downloads_connecting">Conectando ao player...</string>
+    <string name="downloads_retry">Tentar novamente</string>
+    <string name="downloads_selected">%1$d conteúdo(s) selecionado(s)</string>
+    <string name="downloads_clear_selection">Limpar</string>
+    <string name="downloads_audio">Áudio</string>
+    <string name="downloads_videos">Vídeos</string>
+    <string name="downloads_pause_keep">Pausar download • manter progresso</string>
+    <string name="downloads_done">Concluído</string>
+
+    <!-- Gerenciador de arquivos -->
+    <string name="fm_delete_title">Excluir arquivos selecionados?</string>
+    <string name="fm_delete">Excluir</string>
+    <string name="fm_cancel">Cancelar</string>
+    <string name="fm_title">Gerenciador de arquivos</string>
+    <string name="fm_understood">Entendi</string>
+</resources>
