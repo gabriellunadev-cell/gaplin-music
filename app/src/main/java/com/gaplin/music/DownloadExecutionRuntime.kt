@@ -150,16 +150,21 @@ internal object DownloadExecutionRuntime {
         val cancellationRequested = isCancellationRequested(context, workId)
         val stage = info.progress.getString(GaplinDownloadWorker.KEY_STAGE)
         val status = when {
+            // O cancelamento nao e uma pausa: nao existe retomada do mesmo
+            // WorkRequest, e um novo enqueue comeca outra linha da fila.
+            cancellationRequested && info.state == WorkInfo.State.RUNNING -> "Cancelando"
+            // Na fila, o trabalho nunca vai rodar: o Worker devolve o resultado
+            // de cancelado assim que chega a vez dele, entao o estado final ja
+            // pode ser mostrado sem esperar a cadeia avancar.
             cancellationRequested && (
                 info.state == WorkInfo.State.ENQUEUED ||
-                    info.state == WorkInfo.State.BLOCKED ||
-                    info.state == WorkInfo.State.RUNNING
-            ) -> "Cancelando"
+                    info.state == WorkInfo.State.BLOCKED
+            ) -> "Cancelado"
             info.state == WorkInfo.State.ENQUEUED || info.state == WorkInfo.State.BLOCKED -> "Na fila"
             info.state == WorkInfo.State.RUNNING -> stage ?: "Preparando"
             info.state == WorkInfo.State.SUCCEEDED -> when {
                 info.outputData.getBoolean("failed", false) -> "Falhou"
-                info.outputData.getBoolean(KEY_CANCELLED, false) -> "Pausado"
+                info.outputData.getBoolean(KEY_CANCELLED, false) -> "Cancelado"
                 else -> "Concluído"
             }
             info.state == WorkInfo.State.FAILED -> "Falhou"
@@ -180,9 +185,35 @@ internal object DownloadExecutionRuntime {
         )
     }
 
+    /**
+     * Pede o cancelamento de um download. A fila e uma cadeia de unique work
+     * ([UNIQUE_QUEUE] com `APPEND_OR_REPLACE`), e o WorkManager cancela tambem
+     * todos os WorkRequests dependentes de um cancelado: chamar
+     * `cancelWorkById` aqui cancelaria toda a fila atras deste item, e devolver
+     * `Result.cancelled()` no Worker teria o mesmo efeito na cadeia. Por isso o
+     * cancelamento continua sendo esta flag, que o Worker verifica no inicio do
+     * `doWork`, depois da validacao, durante a transferencia (hook de progresso)
+     * e depois dela; um item na fila devolve o resultado de cancelado assim que
+     * chega a vez dele, sem afetar os demais. Reestruturar o enqueue para um
+     * unique work por item (sem cadeia) e trabalho de fundacao, fora deste lote.
+     */
     fun requestCancel(context: Context, workId: String) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(cancelKey(workId), true).apply()
+    }
+
+    /**
+     * Remove os metadados de uma tarefa terminada (falhou/cancelada/concluida)
+     * para que um novo enqueue do mesmo conteudo ("Retomar"/"Tentar novamente")
+     * nao deixe a linha antiga na tela ao lado da nova.
+     */
+    fun removeFinishedTask(context: Context, workId: String) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(taskKey(workId))
+            .remove(cancelKey(workId))
+            .apply()
+        WorkManager.getInstance(context.applicationContext).pruneWork()
     }
 
     fun isCancellationRequested(context: Context, workId: String): Boolean =

@@ -133,7 +133,7 @@
     <string name="downloads_clear_selection">Limpar</string>
     <string name="downloads_audio">Áudio</string>
     <string name="downloads_videos">Vídeos</string>
-    <string name="downloads_pause_keep">Pausar download • manter progresso</string>
+    <string name="downloads_cancel_keep">Cancelar download • manter progresso</string>
     <string name="downloads_done">Concluído</string>
 
     <!-- Gerenciador de arquivos -->

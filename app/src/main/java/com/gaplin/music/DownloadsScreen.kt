@@ -825,7 +825,7 @@ fun DownloadsScreen(
                                 onClick = {
                                     DownloadExecutionRuntime.clearFinishedHistory(
                                         context,
-                                        tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado", "Pausado") }.map { it.id }
+                                        tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado") }.map { it.id }
                                     )
                                 }
                             ) {
@@ -840,7 +840,13 @@ fun DownloadsScreen(
                                 file.title.contains(task.title, ignoreCase = true) ||
                                     task.title.contains(file.title, ignoreCase = true)
                             }?.let { file -> { onPlayDownloaded(file) } },
-                            onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
+                            onRetry = {
+                                // Apaga a linha antiga antes de enfileirar de novo:
+                                // sem isto o "Retomar" criava um novo WorkRequest e
+                                // a linha cancelada/falha permanecia na tela.
+                                DownloadExecutionRuntime.removeFinishedTask(context, task.id)
+                                startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat)
+                            },
                             onCancel = {
                                 DownloadExecutionRuntime.requestCancel(context, task.id)
                                 if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
@@ -1605,14 +1611,14 @@ private fun DownloadTaskCard(
                 when (task.status) {
                     "Concluído" -> Icons.Default.CheckCircle
                     "Falhou" -> Icons.Default.Info
-                    "Cancelado", "Pausado" -> Icons.Default.History
+                    "Cancelado" -> Icons.Default.History
                     else -> Icons.Default.CloudDownload
                 },
                 null,
                 tint = when (task.status) {
                     "Concluído" -> DownloadGreen
                     "Falhou" -> DownloadPink
-                    "Cancelado", "Pausado" -> DownloadMuted
+                    "Cancelado" -> DownloadMuted
                     else -> DownloadAccent
                 }
             )
@@ -1643,7 +1649,7 @@ private fun DownloadTaskCard(
                 color = when (task.status) {
                     "Falhou" -> DownloadPink
                     "Concluído" -> DownloadGreen
-                    "Cancelado", "Pausado" -> DownloadMuted
+                    "Cancelado" -> DownloadMuted
                     "Cancelando" -> GaplinPalette.Warning
                     else -> DownloadAccent
                 },
@@ -1673,13 +1679,13 @@ private fun DownloadTaskCard(
                 modifier = Modifier.align(Alignment.End),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp)
             ) {
-                Text(stringResource(R.string.downloads_pause_keep), color = DownloadPink, fontSize = 11.sp)
+                Text(stringResource(R.string.downloads_cancel_keep), color = DownloadPink, fontSize = 11.sp)
             }
         }
         if (task.error != null) {
             Text(task.error, color = DownloadPink, fontSize = 11.sp)
         }
-        if (task.status in setOf("Falhou", "Cancelado", "Pausado")) {
+        if (task.status in setOf("Falhou", "Cancelado")) {
                 OutlinedButton(
                     onClick = onRetry,
                     modifier = Modifier.align(Alignment.End),
@@ -1688,7 +1694,7 @@ private fun DownloadTaskCard(
                 ) {
                     Icon(Icons.Default.Refresh, "Atualizar", modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(if (task.status == "Pausado" || task.progress > 0f) "Retomar download" else "Tentar novamente", fontSize = 11.sp)
+                    Text(if (task.status == "Cancelado" && task.progress > 0f) "Retomar download" else "Tentar novamente", fontSize = 11.sp)
                 }
             }
     }
