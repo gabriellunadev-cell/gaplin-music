@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,7 +99,7 @@ private val TextMuted = GaplinPalette.TextSecondary
 private data class LocalPlaylist(val id: String, val name: String, val trackUris: List<String>)
 
 private enum class AppTab(val label: String) {
-    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais")
+    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre")
 }
 
 class MainActivity : ComponentActivity() {
@@ -451,7 +452,7 @@ class MainActivity : ComponentActivity() {
                             tonalElevation = 0.dp
                         ) {
                             listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.MORE).forEach { tab ->
-                                val moreSelected = activeTab in setOf(AppTab.HOME, AppTab.FILES, AppTab.FAVORITES, AppTab.MORE)
+                                val moreSelected = activeTab in setOf(AppTab.HOME, AppTab.FILES, AppTab.FAVORITES, AppTab.MORE, AppTab.ABOUT)
                                 val isSelected = if (tab == AppTab.MORE) moreSelected else activeTab == tab
                                 NavigationBarItem(
                                     selected = isSelected,
@@ -870,8 +871,10 @@ class MainActivity : ComponentActivity() {
                                 onFavorites = { activeTab = AppTab.FAVORITES },
                                 onManager = {
                                     startActivity(Intent(this@MainActivity, FileManagerActivity::class.java))
-                                }
+                                },
+                                onAbout = { activeTab = AppTab.ABOUT }
                             )
+                            AppTab.ABOUT -> AboutScreen(onBack = { activeTab = AppTab.MORE })
                             AppTab.DOWNLOADS -> DownloadsScreen(
                                 onLibraryRefresh = { scanLibrary(forceRefresh = true) },
                                 onPlayDownloaded = { media ->
@@ -1443,7 +1446,8 @@ private fun MoreScreen(
     onHome: () -> Unit,
     onFolders: () -> Unit,
     onFavorites: () -> Unit,
-    onManager: () -> Unit
+    onManager: () -> Unit,
+    onAbout: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
         ScreenHeading(stringResource(R.string.more_title), stringResource(R.string.more_subtitle))
@@ -1456,10 +1460,12 @@ private fun MoreScreen(
             Icons.Default.FolderOpen,
             onManager
         )
+        MoreOptionCard(stringResource(R.string.more_about), stringResource(R.string.more_about_sub), Icons.Default.Info, onAbout)
         Spacer(Modifier.height(20.dp))
         Spacer(Modifier.height(10.dp))
         GaplinEyebrow("Gaplin Music")
         Text(stringResource(R.string.more_slogan), color = TextMuted, fontSize = 12.sp)
+        Text(stringResource(R.string.more_version, "1.4.42"), color = TextMuted, fontSize = 11.sp)
     }
 }
 
@@ -1490,6 +1496,147 @@ private fun MoreOptionCard(
             Text(subtitle, color = TextMuted, fontSize = 11.sp)
         }
         Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
+    }
+}
+
+/** URL da política de privacidade (placeholder: o arquivo PRIVACY.md ainda
+ *  precisa ser criado na branch — ver relatório da 1.4.42, Lote 1, item 5). */
+private const val PRIVACY_POLICY_URL =
+    "https://github.com/gabriellunadev-cell/gaplin-music/blob/release/1.4.40-background-playback-queue/PRIVACY.md"
+
+/** Avisos de terceiros do motor de downloads — cópia integral de
+ *  yt-dlp-runtime/THIRD-PARTY-NOTICES.txt (o arquivo pede inclusão numa
+ *  tela "Open Source Licenses" ou "About"). */
+private const val THIRD_PARTY_NOTICES = """================================================================================
+THIRD-PARTY NOTICES — yt-dlp-android (Free)
+--------------------------------------------------------------------------------
+YT-DLP-EJS
+--------------------------------------------------------------------------------
+Copyright (c) yt-dlp contributors.
+Licensed under the Unlicense.
+Repository: https://github.com/yt-dlp/ejs
+Package version bundled: 0.8.0
+
+--------------------------------------------------------------------------------
+QUICKJS-NG
+--------------------------------------------------------------------------------
+Copyright (c) 2017-2026 Fabrice Bellard
+Copyright (c) 2017-2024 Charlie Gordon
+Copyright (c) 2023-2026 Ben Noordhuis
+Copyright (c) 2023-2026 Saúl Ibarra Corretgé
+Licensed under the MIT License. The full license is available at:
+https://github.com/quickjs-ng/quickjs/blob/v0.17.0/LICENSE
+Runtime version bundled: v0.17.0, compiled for Android arm64-v8a and x86_64.
+
+--------------------------------------------------------------------------------
+FFMPEG
+--------------------------------------------------------------------------------
+Copyright (c) 2000-2025 the FFmpeg developers.
+Bundled version: n7.1.1, built for Android arm64-v8a and x86_64.
+This build enables GPL components and is distributed under GNU GPL version 3.
+The complete license is included at licenses/FFmpeg-COPYING.GPLv3.
+Source: https://github.com/FFmpeg/FFmpeg/tree/n7.1.1
+
+--------------------------------------------------------------------------------
+LAME MP3 ENCODER
+--------------------------------------------------------------------------------
+Copyright (c) 1999-2023 The LAME project.
+Bundled version: 3.100, statically linked as libmp3lame.
+Licensed under GNU Library General Public License version 2.
+The complete license is included at licenses/LAME-COPYING.LGPLv2.
+Source: https://sourceforge.net/projects/lame/files/lame/3.100/
+
+================================================================================
+Include this file in your application's "Open Source Licenses" or "About"
+screen, or bundle it as an asset accessible to the user.
+
+--------------------------------------------------------------------------------
+YT-DLP
+--------------------------------------------------------------------------------
+Copyright (c) 2021-2026 yt-dlp contributors.
+Licensed under the Unlicense (public domain dedication).
+Repository: https://github.com/yt-dlp/yt-dlp
+
+--------------------------------------------------------------------------------
+CHAQUOPY
+--------------------------------------------------------------------------------
+Copyright (c) 2017-2026 Chaquo Ltd.
+Licensed under the MIT License.
+Repository: https://github.com/chaquo/chaquopy
+
+--------------------------------------------------------------------------------
+PYTHON
+--------------------------------------------------------------------------------
+Copyright (c) 2001-2026 Python Software Foundation.
+Licensed under the PSF License (BSD-like, permissive).
+
+--------------------------------------------------------------------------------
+TERMS OF SERVICE NOTICE
+--------------------------------------------------------------------------------
+This library provides the technical capability to download media from
+internet services. The developer integrating this library is solely
+responsible for ensuring that their application's use complies with the
+Terms of Service of any third-party platform accessed, applicable
+copyright law, and any other relevant regulations.
+
+Jokobee provides the tool. Lawful use is your responsibility.
+
+--------------------------------------------------------------------------------
+Build scripts and packaging: copyright (c) 2026 Jokobee (www.jokobee.com)
+================================================================================
+"""
+
+@Composable
+private fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = Color.White) }
+            Text(stringResource(R.string.about_title), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                .background(GaplinGradients.heroCard())
+                .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
+                .padding(18.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_gaplin_logo),
+                    contentDescription = "Gaplin Music",
+                    modifier = Modifier.size(72.dp)
+                )
+                GaplinGradientTitle("Gaplin Music", fontSize = 22.sp)
+                Text(stringResource(R.string.more_version, "1.4.42"), color = TextMuted, fontSize = 12.sp)
+                Text(stringResource(R.string.more_slogan), color = TextMuted, fontSize = 12.sp)
+            }
+        }
+        Text(stringResource(R.string.about_privacy), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.about_privacy_note), color = TextMuted, fontSize = 12.sp)
+        OutlinedButton(onClick = {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL)))
+        }) {
+            Icon(Icons.Default.OpenInBrowser, "Abrir política de privacidade", modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.about_privacy), fontSize = 12.sp)
+        }
+        Text(stringResource(R.string.about_licenses_title), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.about_gpl_note), color = TextMuted, fontSize = 12.sp)
+        Box(
+            Modifier.fillMaxWidth().clip(GaplinCorners.Card)
+                .background(SurfaceDark)
+                .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card)
+                .padding(14.dp)
+        ) {
+            Text(THIRD_PARTY_NOTICES, color = TextMuted, fontSize = 11.sp)
+        }
     }
 }
 
