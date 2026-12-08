@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         NavigationBar(
                             modifier = Modifier.focusGroup(),
-                            containerColor = GaplinPalette.Navigation,
+                            containerColor = GaplinPalette.NavigationGlass,
                             tonalElevation = 0.dp
                         ) {
                             listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.MORE).forEach { tab ->
