@@ -107,6 +107,7 @@ class GaplinDownloadWorker(
                 files.size.toString() + " arquivos adicionados à pasta Downloads/Gaplin Music."
             }
             notifyFinished(summary, isError = false)
+            GaplinLog.i("Download", "download concluído: ${files.size} arquivo(s)")
             Result.success(workDataOf("message" to summary, KEY_CANCELLED to false, "failed" to false))
         } catch (cancelled: CancellationException) {
             manager.cancelCurrentDownload()
@@ -118,6 +119,7 @@ class GaplinDownloadWorker(
                 throw CancellationException("Download cancelado.")
             }
             val message = error.message ?: "Falha ao baixar esta mídia."
+            GaplinLog.e("Download", "download falhou (tentativa $runAttemptCount): $message", error)
             if (DownloadRetryPolicy.shouldRetry(message, runAttemptCount)) {
                 Result.retry()
             } else {

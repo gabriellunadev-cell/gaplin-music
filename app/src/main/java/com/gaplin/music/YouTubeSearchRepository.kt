@@ -133,6 +133,7 @@ object YouTubeSearchRepository {
             SearchPage(results, findContinuationToken(root))
         } catch (error: Exception) {
             if (error is IllegalStateException) throw error
+            GaplinLog.w("Search", "carregar mais resultados falhou: ${error.message}")
             throw IllegalStateException("Não foi possível carregar mais resultados: ${error.message ?: "erro de rede"}.")
         } finally {
             connection.disconnect()
@@ -237,6 +238,7 @@ object YouTubeSearchRepository {
             return extractInitialData(html)
         } catch (error: Exception) {
             if (error is IllegalStateException) throw error
+            GaplinLog.w("Search", "carregar canal/playlist falhou: ${error.message}")
             throw IllegalStateException("Não foi possível carregar os vídeos deste canal ou playlist: ${error.message ?: "erro de rede"}.")
         } finally {
             connection.disconnect()
