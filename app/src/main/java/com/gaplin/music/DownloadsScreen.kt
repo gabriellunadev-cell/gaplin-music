@@ -9,7 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -400,122 +401,131 @@ fun DownloadsScreen(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 116.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 116.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                GaplinEyebrow("Central de mídia")
-                Text(stringResource(R.string.downloads_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp)
-                Text(
-                    if (downloadInProgress) "Sua transferência está ativa"
-                    else downloaded.size.toString() + " arquivos disponíveis • " + engineVersion,
-                    color = DownloadMuted,
-                    fontSize = 11.sp
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                GaplinStatusPill(
-                    if (engineReady) "Motor pronto" else if (engineInitializing) "Iniciando" else "Offline",
-                    if (engineReady) DownloadGreen else if (engineInitializing) GaplinPalette.Warning else DownloadPink
-                )
-                IconButton(onClick = {
-                    scope.launch { downloaded = manager.listDownloaded() }
-                    if (!engineReady) initializeEngine()
-                }) {
-                    Icon(Icons.Default.Refresh, "Atualizar downloads e tentar reconectar o motor", tint = DownloadAccent)
+        item(key = "header") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    GaplinEyebrow("Central de mídia")
+                    Text(stringResource(R.string.downloads_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.3).sp)
+                    Text(
+                        if (downloadInProgress) "Sua transferência está ativa"
+                        else downloaded.size.toString() + " arquivos disponíveis • " + engineVersion,
+                        color = DownloadMuted,
+                        fontSize = 11.sp
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    GaplinStatusPill(
+                        if (engineReady) "Motor pronto" else if (engineInitializing) "Iniciando" else "Offline",
+                        if (engineReady) DownloadGreen else if (engineInitializing) GaplinPalette.Warning else DownloadPink
+                    )
+                    IconButton(onClick = {
+                        scope.launch { downloaded = manager.listDownloaded() }
+                        if (!engineReady) initializeEngine()
+                    }) {
+                        Icon(Icons.Default.Refresh, "Atualizar downloads e tentar reconectar o motor", tint = DownloadAccent)
+                    }
                 }
             }
         }
         val remoteItem = playbackController?.currentMediaItem?.takeIf { it.mediaId.startsWith("remote:") }
-        if (remoteItem != null) {
-            Row(
-                Modifier.fillMaxWidth().clip(GaplinCorners.Card)
-                    .background(DownloadCardRaised)
-                    .border(1.dp, DownloadAccent.copy(alpha = .35f), GaplinCorners.Card)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Default.PlayArrow, "Reproduzir", tint = DownloadGreen)
-                Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
-                    Text(stringResource(R.string.downloads_background), color = DownloadGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        remoteItem.mediaMetadata.title?.toString().orEmpty().ifBlank { "Conteúdo online" },
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+        item(key = "remote-playback") {
+            if (remoteItem != null) {
+                Row(
+                    Modifier.fillMaxWidth().clip(GaplinCorners.Card)
+                        .background(DownloadCardRaised)
+                        .border(1.dp, DownloadAccent.copy(alpha = .35f), GaplinCorners.Card)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.PlayArrow, "Reproduzir", tint = DownloadGreen)
+                    Column(Modifier.weight(1f).padding(horizontal = 9.dp)) {
+                        Text(stringResource(R.string.downloads_background), color = DownloadGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            remoteItem.mediaMetadata.title?.toString().orEmpty().ifBlank { "Conteúdo online" },
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = {
+                        val controller = playbackController ?: return@IconButton
+                        if (controller.isPlaying) controller.pause() else controller.play()
+                    }) {
+                        Icon(
+                            if (remotePlaybackPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            if (remotePlaybackPlaying) "Pausar" else "Continuar",
+                            tint = DownloadAccent
+                        )
+                    }
+                    IconButton(onClick = {
+                        playbackController?.stop()
+                        playbackController?.clearMediaItems()
+                    }) {
+                        Icon(Icons.Default.Close, "Encerrar reprodução", tint = DownloadMuted)
+                    }
                 }
-                IconButton(onClick = {
-                    val controller = playbackController ?: return@IconButton
-                    if (controller.isPlaying) controller.pause() else controller.play()
-                }) {
-                    Icon(
-                        if (remotePlaybackPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        if (remotePlaybackPlaying) "Pausar" else "Continuar",
+            }
+        }
+        item(key = "summary") {
+            if (tasks.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DownloadSummaryCard(
+                        label = "EM ANDAMENTO",
+                        value = tasks.count { it.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando") }.toString(),
+                        modifier = Modifier.weight(1f),
+                        tint = GaplinPalette.Secondary
+                    )
+                    DownloadSummaryCard(
+                        label = "CONCLUÍDOS",
+                        value = completedCount.toString(),
+                        modifier = Modifier.weight(1f),
+                        tint = DownloadGreen
+                    )
+                    DownloadSummaryCard(
+                        label = "ARQUIVOS",
+                        value = downloaded.size.toString(),
+                        modifier = Modifier.weight(1f),
                         tint = DownloadAccent
                     )
                 }
-                IconButton(onClick = {
-                    playbackController?.stop()
-                    playbackController?.clearMediaItems()
-                }) {
-                    Icon(Icons.Default.Close, "Encerrar reprodução", tint = DownloadMuted)
-                }
-            }
-        }
-        if (tasks.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DownloadSummaryCard(
-                    label = "EM ANDAMENTO",
-                    value = tasks.count { it.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando") }.toString(),
-                    modifier = Modifier.weight(1f),
-                    tint = GaplinPalette.Secondary
-                )
-                DownloadSummaryCard(
-                    label = "CONCLUÍDOS",
-                    value = completedCount.toString(),
-                    modifier = Modifier.weight(1f),
-                    tint = DownloadGreen
-                )
-                DownloadSummaryCard(
-                    label = "ARQUIVOS",
-                    value = downloaded.size.toString(),
-                    modifier = Modifier.weight(1f),
-                    tint = DownloadAccent
-                )
             }
         }
 
-        if (selectedResult == null) {
-            Row(
-                Modifier.fillMaxWidth().focusGroup().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("Pesquisar", "Fila", "Concluídos").forEach { section ->
-                    FilterChip(
-                        selected = selectedSection == section,
-                        onClick = { selectedSection = section },
-                        label = { Text(section) },
-                        leadingIcon = {
-                            if (section == "Fila") Icon(Icons.Default.History, "Histórico", Modifier.size(16.dp))
-                            if (section == "Concluídos") Icon(Icons.Default.CheckCircle, "Concluído", Modifier.size(16.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = DownloadAccentDeep.copy(alpha = .38f),
-                            selectedLabelColor = Color.White,
-                            labelColor = DownloadMuted,
-                            selectedLeadingIconColor = DownloadAccent
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
+        item(key = "sections") {
+            if (selectedResult == null) {
+                Row(
+                    Modifier.fillMaxWidth().focusGroup().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Pesquisar", "Fila", "Concluídos").forEach { section ->
+                        FilterChip(
                             selected = selectedSection == section,
-                            borderColor = GaplinPalette.Outline,
-                            selectedBorderColor = DownloadAccent.copy(alpha = .75f)
+                            onClick = { selectedSection = section },
+                            label = { Text(section) },
+                            leadingIcon = {
+                                if (section == "Fila") Icon(Icons.Default.History, "Histórico", Modifier.size(16.dp))
+                                if (section == "Concluídos") Icon(Icons.Default.CheckCircle, "Concluído", Modifier.size(16.dp))
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = DownloadAccentDeep.copy(alpha = .38f),
+                                selectedLabelColor = Color.White,
+                                labelColor = DownloadMuted,
+                                selectedLeadingIconColor = DownloadAccent
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selectedSection == section,
+                                borderColor = GaplinPalette.Outline,
+                                selectedBorderColor = DownloadAccent.copy(alpha = .75f)
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -523,191 +533,199 @@ fun DownloadsScreen(
         when {
             selectedResult != null -> {
                 val detailItem = selectedResult!!
-                DownloadDetail(
-                    item = detailItem,
-                    manager = manager,
-                    engineReady = engineReady,
-                    downloading = downloadInProgress,
-                    collectionItems = collectionItems,
-                    collectionLoading = collectionLoading,
-                    collectionError = collectionError,
-                    selectionMode = selectionMode,
-                    selectedUrls = selectedDownloadItems.keys,
-                    playbackController = playbackController,
-                    onBack = {
-                        if (collectionParent != null) {
-                            selectedResult = collectionParent
-                            collectionParent = null
-                        } else {
-                            selectedResult = null
-                        }
-                        previewPlaying = false
-                    },
-                    onDownloadAudio = { pendingDownloadChoice = PendingDownloadChoice(detailItem, true) },
-                    onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) },
-                    onDownloadChildAudio = { child -> pendingDownloadChoice = PendingDownloadChoice(child, true) },
-                    onDownloadChildVideo = { child -> pendingDownloadChoice = PendingDownloadChoice(child, false) },
-                    onOpenCollectionItem = { child ->
-                        collectionParent = detailItem
-                        selectedResult = child
-                        previewPlaying = false
-                    },
-                    onToggleSelectionMode = { selectionMode = !selectionMode },
-                    onToggleItemSelection = ::toggleDownloadSelection,
-                    onRequestBatchAudio = { requestBatchDownload(true) },
-                    onRequestBatchVideo = { requestBatchDownload(false) },
-                    previewPlaying = previewPlaying,
-                    onPreview = { previewPlaying = true },
-                    onStopPreview = { previewPlaying = false }
-                )
+                item(key = "detail") {
+                    DownloadDetail(
+                        item = detailItem,
+                        manager = manager,
+                        engineReady = engineReady,
+                        downloading = downloadInProgress,
+                        collectionItems = collectionItems,
+                        collectionLoading = collectionLoading,
+                        collectionError = collectionError,
+                        selectionMode = selectionMode,
+                        selectedUrls = selectedDownloadItems.keys,
+                        playbackController = playbackController,
+                        onBack = {
+                            if (collectionParent != null) {
+                                selectedResult = collectionParent
+                                collectionParent = null
+                            } else {
+                                selectedResult = null
+                            }
+                            previewPlaying = false
+                        },
+                        onDownloadAudio = { pendingDownloadChoice = PendingDownloadChoice(detailItem, true) },
+                        onDownloadVideo = { pendingDownloadChoice = PendingDownloadChoice(detailItem, false) },
+                        onDownloadChildAudio = { child -> pendingDownloadChoice = PendingDownloadChoice(child, true) },
+                        onDownloadChildVideo = { child -> pendingDownloadChoice = PendingDownloadChoice(child, false) },
+                        onOpenCollectionItem = { child ->
+                            collectionParent = detailItem
+                            selectedResult = child
+                            previewPlaying = false
+                        },
+                        onToggleSelectionMode = { selectionMode = !selectionMode },
+                        onToggleItemSelection = ::toggleDownloadSelection,
+                        onRequestBatchAudio = { requestBatchDownload(true) },
+                        onRequestBatchVideo = { requestBatchDownload(false) },
+                        previewPlaying = previewPlaying,
+                        onPreview = { previewPlaying = true },
+                        onStopPreview = { previewPlaying = false }
+                    )
+                }
             }
             selectedSection == "Pesquisar" -> {
-                Column(
-                    Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
-                        .background(GaplinGradients.heroCard())
-                        .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    GaplinEyebrow(stringResource(R.string.downloads_eyebrow))
-                    Text(stringResource(R.string.downloads_search_title), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.downloads_search_sub), color = DownloadMuted, fontSize = 12.sp, lineHeight = 17.sp)
-                    Row(
-                        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
-                            .background(Color(0xFF0B1427))
-                            .border(1.dp, GaplinPalette.Outline, GaplinCorners.Control)
-                            .padding(start = 12.dp, end = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                item(key = "search-card") {
+                    Column(
+                        Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                            .background(GaplinGradients.heroCard())
+                            .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Default.Link, "Link", tint = DownloadAccent, modifier = Modifier.size(21.dp))
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it; searchError = null },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.downloads_search_hint), color = DownloadMuted) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { performSearch() }),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = DownloadAccent
-                            )
-                        )
-                        IconButton(
-                            onClick = { performSearch() },
-                            enabled = !searching
+                        GaplinEyebrow(stringResource(R.string.downloads_eyebrow))
+                        Text(stringResource(R.string.downloads_search_title), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.downloads_search_sub), color = DownloadMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Row(
+                            Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                                .background(Color(0xFF0B1427))
+                                .border(1.dp, GaplinPalette.Outline, GaplinCorners.Control)
+                                .padding(start = 12.dp, end = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Search, "Pesquisar", tint = DownloadAccent, modifier = Modifier.size(27.dp))
-                        }
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        listOf("Pesquisar", "YouTube", "Música", "Mais").forEach { source ->
-                            val selected = selectedSource == source
-                            FilterChip(
-                                selected = selected,
-                                onClick = { selectedSource = source },
-                                label = { Text(source, fontSize = 11.sp) },
-                                shape = RoundedCornerShape(13.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = DownloadAccentDeep.copy(alpha = .32f),
-                                    selectedLabelColor = Color.White,
-                                    labelColor = DownloadMuted
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = GaplinPalette.Outline,
-                                    selectedBorderColor = DownloadAccent.copy(alpha = .7f)
+                            Icon(Icons.Default.Link, "Link", tint = DownloadAccent, modifier = Modifier.size(21.dp))
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it; searchError = null },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text(stringResource(R.string.downloads_search_hint), color = DownloadMuted) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { performSearch() }),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    cursorColor = DownloadAccent
                                 )
                             )
-                        }
-                    }
-                    if (!engineReady) {
-                        Text(
-                            engineError ?: if (engineInitializing) "Preparando o motor de downloads..." else "Motor indisponível. Toque em atualizar para tentar novamente.",
-                            color = if (engineError == null) DownloadMuted else DownloadPink,
-                            fontSize = 11.sp
-                        )
-                    } else {
-                        Text(stringResource(R.string.downloads_legal_note), color = DownloadMuted, fontSize = 11.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
-                            .background(Color(0xFF0B1427))
-                            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-                            .padding(11.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                if (cookiesConfigured) "Sessão do YouTube configurada" else "Conteúdo que exige sua conta",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                if (cookiesConfigured)
-                                    "Cookies guardados somente no armazenamento privado do app."
-                                else
-                                    "Opcional: importe seu arquivo Netscape .txt, exportado da sua própria conta.",
-                                color = DownloadMuted,
-                                fontSize = 11.sp
-                            )
-                        }
-                        if (cookiesConfigured) {
-                            IconButton(onClick = {
-                                scope.launch {
-                                    try {
-                                        manager.clearYoutubeCookies()
-                                        cookiesConfigured = false
-                                        cookieMessage = "Sessão removida do armazenamento do Gaplin."
-                                    } catch (error: Exception) {
-                                        cookieMessage = error.message ?: "Não foi possível remover a sessão."
-                                    }
-                                }
-                            }) {
-                                Icon(Icons.Default.Refresh, "Remover sessão", tint = DownloadPink)
+                            IconButton(
+                                onClick = { performSearch() },
+                                enabled = !searching
+                            ) {
+                                Icon(Icons.Default.Search, "Pesquisar", tint = DownloadAccent, modifier = Modifier.size(27.dp))
                             }
                         }
-                        OutlinedButton(
-                            onClick = { cookiesPicker.launch(arrayOf("text/*", "application/octet-stream")) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
-                        ) {
-                            Text(if (cookiesConfigured) "Trocar" else "Importar", fontSize = 11.sp)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("Pesquisar", "YouTube", "Música", "Mais").forEach { source ->
+                                val selected = selectedSource == source
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { selectedSource = source },
+                                    label = { Text(source, fontSize = 11.sp) },
+                                    shape = RoundedCornerShape(13.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = DownloadAccentDeep.copy(alpha = .32f),
+                                        selectedLabelColor = Color.White,
+                                        labelColor = DownloadMuted
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = GaplinPalette.Outline,
+                                        selectedBorderColor = DownloadAccent.copy(alpha = .7f)
+                                    )
+                                )
+                            }
                         }
-                    }
-                    if (cookieMessage != null) {
-                        Text(cookieMessage!!, color = DownloadMuted, fontSize = 11.sp)
+                        if (!engineReady) {
+                            Text(
+                                engineError ?: if (engineInitializing) "Preparando o motor de downloads..." else "Motor indisponível. Toque em atualizar para tentar novamente.",
+                                color = if (engineError == null) DownloadMuted else DownloadPink,
+                                fontSize = 11.sp
+                            )
+                        } else {
+                            Text(stringResource(R.string.downloads_legal_note), color = DownloadMuted, fontSize = 11.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                                .background(Color(0xFF0B1427))
+                                .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+                                .padding(11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    if (cookiesConfigured) "Sessão do YouTube configurada" else "Conteúdo que exige sua conta",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    if (cookiesConfigured)
+                                        "Cookies guardados somente no armazenamento privado do app."
+                                    else
+                                        "Opcional: importe seu arquivo Netscape .txt, exportado da sua própria conta.",
+                                    color = DownloadMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            if (cookiesConfigured) {
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        try {
+                                            manager.clearYoutubeCookies()
+                                            cookiesConfigured = false
+                                            cookieMessage = "Sessão removida do armazenamento do Gaplin."
+                                        } catch (error: Exception) {
+                                            cookieMessage = error.message ?: "Não foi possível remover a sessão."
+                                        }
+                                    }
+                                }) {
+                                    Icon(Icons.Default.Refresh, "Remover sessão", tint = DownloadPink)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { cookiesPicker.launch(arrayOf("text/*", "application/octet-stream")) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
+                            ) {
+                                Text(if (cookiesConfigured) "Trocar" else "Importar", fontSize = 11.sp)
+                            }
+                        }
+                        if (cookieMessage != null) {
+                            Text(cookieMessage!!, color = DownloadMuted, fontSize = 11.sp)
+                        }
                     }
                 }
 
                 if (searching) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 25.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(stringResource(R.string.downloads_searching), color = DownloadMuted, fontSize = 13.sp)
+                    item(key = "searching") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 25.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(color = DownloadAccent, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(stringResource(R.string.downloads_searching), color = DownloadMuted, fontSize = 13.sp)
+                        }
                     }
                 } else if (results.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.downloads_results, results.size), color = DownloadAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            selectionMode = !selectionMode
-                            if (!selectionMode) selectedDownloadItems = emptyMap()
-                        }) {
-                            Text(if (selectionMode) "Cancelar seleção" else "Selecionar vários", color = DownloadAccent, fontSize = 11.sp)
+                    item(key = "results-header") {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(stringResource(R.string.downloads_results, results.size), color = DownloadAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                selectionMode = !selectionMode
+                                if (!selectionMode) selectedDownloadItems = emptyMap()
+                            }) {
+                                Text(if (selectionMode) "Cancelar seleção" else "Selecionar vários", color = DownloadAccent, fontSize = 11.sp)
+                            }
                         }
                     }
                     val visibleResults = when (selectedSource) {
@@ -716,156 +734,157 @@ fun DownloadsScreen(
                         "Mais" -> results.filter { it.kind != RemoteMediaKind.VIDEO }
                         else -> results
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        visibleResults.forEach { item ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (selectionMode && item.kind != RemoteMediaKind.CHANNEL) {
-                                    Checkbox(
-                                        checked = item.url in selectedDownloadItems,
-                                        onCheckedChange = { toggleDownloadSelection(item) },
-                                        colors = CheckboxDefaults.colors(checkedColor = DownloadAccent, uncheckedColor = DownloadMuted)
-                                    )
-                                }
-                                Box(Modifier.weight(1f)) {
-                                    DownloadResultCard(
-                                        item = item,
-                                        onOpen = { selectedResult = item },
-                                        onPreview = {
-                                            selectedResult = item
-                                            previewPlaying = true
-                                        },
-                                        onQuickAudio = {
-                                            if (item.kind != RemoteMediaKind.CHANNEL) {
-                                                pendingDownloadChoice = PendingDownloadChoice(item, true)
-                                            } else selectedResult = item
-                                        },
-                                        onQuickDownload = {
-                                            if (item.kind != RemoteMediaKind.CHANNEL) {
-                                                pendingDownloadChoice = PendingDownloadChoice(item, false)
-                                            } else selectedResult = item
-                                        }
-                                    )
-                                }
+                    items(visibleResults, key = { it.url }) { item ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (selectionMode && item.kind != RemoteMediaKind.CHANNEL) {
+                                Checkbox(
+                                    checked = item.url in selectedDownloadItems,
+                                    onCheckedChange = { toggleDownloadSelection(item) },
+                                    colors = CheckboxDefaults.colors(checkedColor = DownloadAccent, uncheckedColor = DownloadMuted)
+                                )
+                            }
+                            Box(Modifier.weight(1f)) {
+                                DownloadResultCard(
+                                    item = item,
+                                    onOpen = { selectedResult = item },
+                                    onPreview = {
+                                        selectedResult = item
+                                        previewPlaying = true
+                                    },
+                                    onQuickAudio = {
+                                        if (item.kind != RemoteMediaKind.CHANNEL) {
+                                            pendingDownloadChoice = PendingDownloadChoice(item, true)
+                                        } else selectedResult = item
+                                    },
+                                    onQuickDownload = {
+                                        if (item.kind != RemoteMediaKind.CHANNEL) {
+                                            pendingDownloadChoice = PendingDownloadChoice(item, false)
+                                        } else selectedResult = item
+                                    }
+                                )
                             }
                         }
                     }
-                    if (selectionMode && selectedDownloadItems.isNotEmpty()) {
-                        DownloadBatchActions(
-                            count = selectedDownloadItems.size,
-                            onAudio = { requestBatchDownload(true) },
-                            onVideo = { requestBatchDownload(false) },
-                            onClear = { selectedDownloadItems = emptyMap() }
-                        )
+                    item(key = "batch-actions") {
+                        if (selectionMode && selectedDownloadItems.isNotEmpty()) {
+                            DownloadBatchActions(
+                                count = selectedDownloadItems.size,
+                                onAudio = { requestBatchDownload(true) },
+                                onVideo = { requestBatchDownload(false) },
+                                onClear = { selectedDownloadItems = emptyMap() }
+                            )
+                        }
                     }
-                    if (visibleResults.isEmpty()) {
-                        Text(stringResource(R.string.downloads_no_results), color = DownloadMuted, fontSize = 12.sp)
+                    item(key = "results-empty") {
+                        if (visibleResults.isEmpty()) {
+                            Text(stringResource(R.string.downloads_no_results), color = DownloadMuted, fontSize = 12.sp)
+                        }
                     }
                 } else if (searchError != null) {
-                    EmptyDownloadState(
-                        title = "Pesquisa não concluída",
-                        message = searchError!!,
-                        icon = Icons.Default.Info
-                    )
+                    item(key = "search-error") {
+                        EmptyDownloadState(
+                            title = "Pesquisa não concluída",
+                            message = searchError!!,
+                            icon = Icons.Default.Info
+                        )
+                    }
                 } else {
-                    EmptyDownloadState(
-                        title = "Sua próxima mídia começa aqui",
-                        message = "Digite uma música, artista ou vídeo para encontrar resultados no YouTube.",
-                        icon = Icons.Default.Search
-                    )
+                    item(key = "search-empty") {
+                        EmptyDownloadState(
+                            title = "Sua próxima mídia começa aqui",
+                            message = "Digite uma música, artista ou vídeo para encontrar resultados no YouTube.",
+                            icon = Icons.Default.Search
+                        )
+                    }
                 }
             }
             selectedSection == "Fila" -> {
                 if (tasks.isEmpty()) {
-                    EmptyDownloadState(
-                        title = if (downloadInProgress) "Download em andamento" else "Sua fila está vazia",
-                        message = if (downloadInProgress)
-                            "A transferência continua ativa enquanto você navega pelo aplicativo. O arquivo aparecerá em Concluídos ao terminar."
-                        else
-                            "Quando iniciar um download, o progresso aparecerá nesta tela.",
-                        icon = Icons.Default.CloudDownload
-                    )
+                    item(key = "queue-empty") {
+                        EmptyDownloadState(
+                            title = if (downloadInProgress) "Download em andamento" else "Sua fila está vazia",
+                            message = if (downloadInProgress)
+                                "A transferência continua ativa enquanto você navega pelo aplicativo. O arquivo aparecerá em Concluídos ao terminar."
+                            else
+                                "Quando iniciar um download, o progresso aparecerá nesta tela.",
+                            icon = Icons.Default.CloudDownload
+                        )
+                    }
                 } else {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(stringResource(R.string.downloads_queue_history), color = DownloadMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        TextButton(
-                            onClick = {
-                                DownloadExecutionRuntime.clearFinishedHistory(
-                                    context,
-                                    tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado", "Pausado") }.map { it.id }
-                                )
-                            }
+                    item(key = "queue-header") {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.downloads_clear_history), color = DownloadAccent, fontSize = 11.sp)
+                            Text(stringResource(R.string.downloads_queue_history), color = DownloadMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(
+                                onClick = {
+                                    DownloadExecutionRuntime.clearFinishedHistory(
+                                        context,
+                                        tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado", "Pausado") }.map { it.id }
+                                    )
+                                }
+                            ) {
+                                Text(stringResource(R.string.downloads_clear_history), color = DownloadAccent, fontSize = 11.sp)
+                            }
                         }
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        tasks.forEach { task ->
-                            DownloadTaskCard(
-                                task = task,
-                                onPlay = downloaded.firstOrNull { file ->
-                                    file.title.contains(task.title, ignoreCase = true) ||
-                                        task.title.contains(file.title, ignoreCase = true)
-                                }?.let { file -> { onPlayDownloaded(file) } },
-                                onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
-                                onCancel = {
-                                    DownloadExecutionRuntime.requestCancel(context, task.id)
-                                    if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
-                                        manager.cancelCurrentDownload()
-                                    }
+                    items(tasks, key = { it.id }) { task ->
+                        DownloadTaskCard(
+                            task = task,
+                            onPlay = downloaded.firstOrNull { file ->
+                                file.title.contains(task.title, ignoreCase = true) ||
+                                    task.title.contains(file.title, ignoreCase = true)
+                            }?.let { file -> { onPlayDownloaded(file) } },
+                            onRetry = { startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat) },
+                            onCancel = {
+                                DownloadExecutionRuntime.requestCancel(context, task.id)
+                                if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
+                                    manager.cancelCurrentDownload()
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
             }
             else -> {
                 if (downloaded.isEmpty()) {
-                    EmptyDownloadState(
-                        title = "Nenhum arquivo concluído",
-                        message = "Os arquivos baixados aparecerão aqui e também na pasta Downloads/Gaplin Music.",
-                        icon = Icons.Default.VideoLibrary
-                    )
+                    item(key = "completed-empty") {
+                        EmptyDownloadState(
+                            title = "Nenhum arquivo concluído",
+                            message = "Os arquivos baixados aparecerão aqui e também na pasta Downloads/Gaplin Music.",
+                            icon = Icons.Default.VideoLibrary
+                        )
+                    }
                 } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        downloaded.forEach { file ->
-                            DownloadedFileCard(file, onPlay = { onPlayDownloaded(file) })
-                        }
+                    items(downloaded, key = { it.uri.toString() }) { file ->
+                        DownloadedFileCard(file, onPlay = { onPlayDownloaded(file) })
                     }
                 }
             }
         }
 
-        if (downloadMessage != null) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(DownloadCardRaised).padding(11.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val success = downloadMessage!!.contains("concluído", true) || downloadMessage!!.contains("adicionados", true)
-                Icon(
-                    if (success) Icons.Default.CheckCircle else Icons.Default.Info,
-                    if (success) "Download concluído" else "Informações",
-                    tint = if (success) DownloadGreen else DownloadAccent
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(downloadMessage!!, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = { downloadMessage = null }) { Text(stringResource(R.string.downloads_ok), color = DownloadAccent) }
+        item(key = "message") {
+            if (downloadMessage != null) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(DownloadCardRaised).padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val success = downloadMessage!!.contains("concluído", true) || downloadMessage!!.contains("adicionados", true)
+                    Icon(
+                        if (success) Icons.Default.CheckCircle else Icons.Default.Info,
+                        if (success) "Download concluído" else "Informações",
+                        tint = if (success) DownloadGreen else DownloadAccent
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(downloadMessage!!, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { downloadMessage = null }) { Text(stringResource(R.string.downloads_ok), color = DownloadAccent) }
+                }
             }
         }
     }
