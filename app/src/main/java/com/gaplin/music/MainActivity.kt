@@ -980,6 +980,7 @@ class MainActivity : ComponentActivity() {
                                 onExplore = { openTab(AppTab.EXPLORE) },
                                 onDownloads = { openTab(AppTab.DOWNLOADS) },
                                 onMore = { openTab(AppTab.MORE) },
+                                onPlaylists = { openTab(AppTab.MUSIC, "Playlists") },
                                 onPlayAudio = { playAudio(it, catalog.audio) },
                                 onToggleFavorite = ::toggleFavorite,
                                 onOpenPlaylist = { playlistId ->
@@ -1109,7 +1110,8 @@ class MainActivity : ComponentActivity() {
                                             filterTracks, currentAudio, favoriteUris,
                                             { playAudio(it, filterTracks) }, ::toggleFavorite,
                                             selectedUris = selectedContentUris,
-                                            onToggleSelection = ::toggleContentSelection
+                                            onToggleSelection = ::toggleContentSelection,
+                                            playing = playing
                                         )
                                     } else if (filterGroups.isEmpty()) {
                                         EmptyPanel(Icons.Default.LibraryMusic, "Nada encontrado", "Adicione músicas à biblioteca e atualize a varredura.")
@@ -1133,6 +1135,7 @@ class MainActivity : ComponentActivity() {
                                         { playAudio(it, filtered) }, ::toggleFavorite,
                                         selectedUris = selectedContentUris,
                                         onToggleSelection = ::toggleContentSelection,
+                                        playing = playing,
                                         onRequestPermission = {
                                             if (audioPermission) folderPicker.launch(selectedTreeUri)
                                             else requestMissingPermissions()
@@ -1155,7 +1158,8 @@ class MainActivity : ComponentActivity() {
                                                 { playAudio(it, recentlyAdded) },
                                                 ::toggleFavorite,
                                                 selectedUris = selectedContentUris,
-                                                onToggleSelection = ::toggleContentSelection
+                                                onToggleSelection = ::toggleContentSelection,
+                                                playing = playing
                                             )
                                         }
                                     }
@@ -1194,7 +1198,7 @@ class MainActivity : ComponentActivity() {
                                             AudioList(
                                                 smartQueue, currentAudio, favoriteUris,
                                                 { playAudio(it, smartQueue) }, ::toggleFavorite,
-                                                selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection
+                                                selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection, playing = playing
                                             )
                                         } else {
                                             data class SmartMix(val id: String, val title: String, val subtitle: String, val icon: ImageVector)
@@ -1263,7 +1267,7 @@ class MainActivity : ComponentActivity() {
                                                     Text("${selectedDevicePlaylist.tracks.size} faixas • ${selectedDevicePlaylist.sourceLabel}", color = TextMuted, fontSize = 11.sp)
                                                 }
                                             }
-                                            AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
+                                            AudioList(selectedDevicePlaylist.tracks, currentAudio, favoriteUris, { playAudio(it, selectedDevicePlaylist.tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection, playing = playing)
                                         } else if (selectedPlaylist != null) {
                                             val tracks = remember(selectedPlaylist, catalog.audio) {
                                                 selectedPlaylist.trackUris.mapNotNull { uri ->
@@ -1282,7 +1286,7 @@ class MainActivity : ComponentActivity() {
                                                     Icon(Icons.Default.Share, stringResource(R.string.share_playlist), tint = Cyan)
                                                 }
                                             }
-                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
+                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection, playing = playing)
                                             val pendingTracks = remember(selectedPlaylist) {
                                                 selectedPlaylist.tracks.filter { it.uri.isBlank() }
                                             }
@@ -1349,7 +1353,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 Text(selectedMusicGroup!!, color = Color.White, fontWeight = FontWeight.Bold)
                                             }
-                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite)
+                                            AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, playing = playing)
                                         } else if (groupedTracks.isEmpty()) {
                                             EmptyPanel(Icons.Default.LibraryMusic, "Nada encontrado", "Adicione músicas à biblioteca e atualize a varredura.")
                                         } else {
@@ -1380,7 +1384,7 @@ class MainActivity : ComponentActivity() {
                                 if (favorites.isEmpty()) EmptyPanel(
                                     Icons.Default.FavoriteBorder, stringResource(R.string.favorites_empty_title),
                                     stringResource(R.string.favorites_empty_sub)
-                                ) else AudioList(favorites, currentAudio, favoriteUris, { playAudio(it, favorites) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
+                                ) else AudioList(favorites, currentAudio, favoriteUris, { playAudio(it, favorites) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection, playing = playing)
                             }
                             AppTab.FILES -> {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1450,7 +1454,8 @@ class MainActivity : ComponentActivity() {
                                                 onPlay = { if (selectedContentUris.isEmpty()) playAudio(track, folderAudio) else toggleContentSelection(track.uri.toString()) },
                                                 onFavorite = { toggleFavorite(track) },
                                                 onLongPress = { toggleContentSelection(track.uri.toString()) },
-                                                onSelect = { toggleContentSelection(track.uri.toString()) }
+                                                onSelect = { toggleContentSelection(track.uri.toString()) },
+                                                playing = playing
                                             )
                                         }
                                         if (folderVideos.isNotEmpty()) item { Text(stringResource(R.string.section_videos), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
@@ -2755,6 +2760,7 @@ private fun HomeScreen(
     onExplore: () -> Unit,
     onDownloads: () -> Unit,
     onMore: () -> Unit,
+    onPlaylists: () -> Unit,
     onPlayAudio: (AudioTrack) -> Unit,
     onToggleFavorite: (AudioTrack) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -2765,7 +2771,6 @@ private fun HomeScreen(
     val trending = remember(catalog.audio, playCounts) {
         catalog.audio.sortedByDescending { playCounts[it.uri.toString()] ?: 0 }.take(8)
     }
-    val hasPlays = remember(playCounts) { playCounts.values.any { it > 0 } }
     val newest = remember(catalog.audio) {
         catalog.audio.sortedByDescending { it.dateAddedEpochSeconds }.take(6)
     }
@@ -2901,34 +2906,6 @@ private fun HomeScreen(
                 HomeShortcut("Mais", Icons.Default.MoreHoriz, false, onMore)
             }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                StatCard(stringResource(R.string.stat_music), catalog.audio.size.toString(), Icons.Default.MusicNote, Modifier.weight(1f))
-                StatCard(stringResource(R.string.stat_videos), catalog.videos.size.toString(), Icons.Default.Movie, Modifier.weight(1f))
-                StatCard(stringResource(R.string.stat_folders), catalog.folders.size.toString(), Icons.Default.Folder, Modifier.weight(1f))
-            }
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth().clip(GaplinCorners.Control)
-                    .background(SurfaceDark)
-                    .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-                    .clickable(onClick = onFiles).padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.size(40.dp).clip(GaplinCorners.Small).background(Violet.copy(alpha = .14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.FolderOpen, "Pasta", tint = VioletSoft, modifier = Modifier.size(21.dp))
-                }
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(stringResource(R.string.home_explorer_title), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text(stringResource(R.string.home_explorer_subtitle), color = TextMuted, fontSize = 11.sp)
-                }
-                Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
-            }
-        }
         if (libraryEmpty) {
             item {
                 EmptyPanel(
@@ -2940,11 +2917,7 @@ private fun HomeScreen(
         } else {
             if (trending.isNotEmpty()) {
                 item {
-                    HomeSectionHeader(
-                        stringResource(R.string.home_trending),
-                        if (hasPlays) stringResource(R.string.home_trending_sub)
-                        else stringResource(R.string.home_trending_empty)
-                    )
+                    HomeSectionHeader(stringResource(R.string.home_trending), onSeeMore = onMusic)
                 }
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2954,26 +2927,35 @@ private fun HomeScreen(
                     }
                 }
             }
-            if (playlists.isNotEmpty()) {
-                item {
-                    HomeSectionHeader(
-                        stringResource(R.string.home_featured_playlists),
-                        stringResource(R.string.home_featured_playlists_sub)
-                    )
-                }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(playlists, key = { "featured:${it.id}" }) { playlist ->
-                            PlaylistHighlightCard(playlist) { onOpenPlaylist(playlist.id) }
+            item {
+                HomeSectionHeader(stringResource(R.string.home_featured_playlists), onSeeMore = onPlaylists)
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (playlists.isNotEmpty()) {
+                        items(playlists.size, key = { "featured:${playlists[it].id}" }) { index ->
+                            val playlist = playlists[index]
+                            FeaturedPlaylistCard(
+                                name = playlist.name,
+                                subtitle = "${playlist.trackUris.size} músicas",
+                                colors = FeaturedPlaylistColors[index % FeaturedPlaylistColors.size],
+                                icon = FeaturedPlaylistIcons[index % FeaturedPlaylistIcons.size]
+                            ) { onOpenPlaylist(playlist.id) }
+                        }
+                    } else {
+                        items(FeaturedHighlights, key = { "highlight:${it.name}" }) { highlight ->
+                            FeaturedPlaylistCard(
+                                name = highlight.name,
+                                subtitle = highlight.subtitle,
+                                colors = highlight.colors,
+                                icon = highlight.icon
+                            ) { onMusic() }
                         }
                     }
                 }
             }
             item {
-                HomeSectionHeader(
-                    stringResource(R.string.home_new_releases),
-                    stringResource(R.string.home_new_releases_sub)
-                )
+                HomeSectionHeader(stringResource(R.string.home_new_releases), onSeeMore = onMusic)
             }
             items(newest, key = { "new:${it.uri}" }) { track ->
                 AudioRow(
@@ -2984,13 +2966,8 @@ private fun HomeScreen(
                     onPlay = { onPlayAudio(track) },
                     onFavorite = { onToggleFavorite(track) },
                     onLongPress = {},
-                    onSelect = {}
-                )
-            }
-            if (currentAudio != null || currentVideo != null) item {
-                Text(
-                    if (playing) "REPRODUZINDO AGORA" else "ÚLTIMA MÍDIA SELECIONADA",
-                    color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    onSelect = {},
+                    playing = playing
                 )
             }
         }
@@ -2998,10 +2975,31 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun HomeSectionHeader(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = TextMuted, fontSize = 11.sp)
+private fun HomeSectionHeader(title: String, onSeeMore: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(4.dp))
+                .background(GaplinPalette.AuroraCyan)
+        )
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 10.dp)
+        )
+        Spacer(Modifier.weight(1f))
+        if (onSeeMore != null) {
+            Row(Modifier.clickable(onClick = onSeeMore), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.home_see_more),
+                    color = GaplinPalette.AuroraCyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Icon(Icons.Default.ChevronRight, "Ver mais", tint = GaplinPalette.AuroraCyan, modifier = Modifier.size(17.dp))
+            }
+        }
     }
 }
 
@@ -3036,37 +3034,99 @@ private fun HomeShortcut(
 
 @Composable
 private fun TrackCard(track: AudioTrack, playCount: Int, onPlay: () -> Unit) {
-    Column(
-        Modifier.width(132.dp).clip(GaplinCorners.Card)
-            .background(SurfaceDark)
-            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card)
-            .clickable(onClick = onPlay).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+    Box(
+        Modifier.width(150.dp).height(196.dp).clip(GaplinCorners.Card)
+            .clickable(onClick = onPlay)
     ) {
-        TrackArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f).clip(GaplinCorners.Small))
-        Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (playCount > 0) Text("$playCount reproduções", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        TrackArtwork(track, Modifier.fillMaxSize())
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .78f))
+                )
+            )
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 52.dp, bottom = 12.dp)) {
+            Text(
+                track.artist,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                track.album.ifBlank { if (playCount > 0) "$playCount reproduções" else "Em alta" },
+                color = Color.White.copy(alpha = .75f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(10.dp).size(38.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF8B3DFF))))
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.PlayArrow, "Reproduzir", tint = Color.White, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
+private data class FeaturedHighlight(
+    val name: String,
+    val subtitle: String,
+    val colors: List<Color>,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
+/** Cartões de destaque da referência, usados quando o usuário ainda não
+ *  tem playlists: roxo (Top 100 Brasil), verde (Hits do Momento) e
+ *  rosa/vermelho (Funk Brasileiro). */
+private val FeaturedHighlights = listOf(
+    FeaturedHighlight("Top 100 Brasil", "As mais ouvidas do país", listOf(Color(0xFF7C3AED), Color(0xFF4C1D95)), Icons.Default.Star),
+    FeaturedHighlight("Hits do Momento", "Os sucessos do momento", listOf(Color(0xFF22C55E), Color(0xFF15803D)), Icons.Default.MusicNote),
+    FeaturedHighlight("Funk Brasileiro", "O melhor do funk", listOf(Color(0xFFEC4899), Color(0xFFDC2626)), Icons.Default.Whatshot)
+)
+private val FeaturedPlaylistColors = FeaturedHighlights.map { it.colors }
+private val FeaturedPlaylistIcons = listOf(Icons.Default.Star, Icons.Default.MusicNote, Icons.Default.Whatshot)
+
+/** Cartão quadrado de playlist em destaque (referência): gradiente colorido,
+ *  ícone grande e nome em negrito embaixo. */
 @Composable
-private fun PlaylistHighlightCard(playlist: LocalPlaylist, onClick: () -> Unit) {
-    Column(
-        Modifier.width(180.dp).clip(GaplinCorners.Card)
-            .background(GaplinGradients.heroCard())
-            .border(1.dp, Color(0xFF344766), GaplinCorners.Card)
-            .clickable(onClick = onClick).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+private fun FeaturedPlaylistCard(
+    name: String,
+    subtitle: String,
+    colors: List<Color>,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(148.dp).clip(GaplinCorners.Card)
+            .background(Brush.linearGradient(colors))
+            .border(1.dp, Color.White.copy(alpha = .12f), GaplinCorners.Card)
+            .clickable(onClick = onClick)
     ) {
-        Box(
-            Modifier.size(44.dp).clip(GaplinCorners.Control).background(Violet.copy(alpha = .2f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Default.QueueMusic, "Playlist", tint = VioletSoft, modifier = Modifier.size(24.dp))
+        Icon(icon, name, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(48.dp))
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Text(
+                name,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = Color.White.copy(alpha = .85f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Text(playlist.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${playlist.trackUris.size} músicas", color = TextMuted, fontSize = 11.sp)
     }
 }
 
@@ -3148,7 +3208,8 @@ private fun AudioList(
     onRequestPermission: (() -> Unit)? = null,
     emptyActionLabel: String = "Permitir acesso às músicas",
     selectedUris: Set<String> = emptySet(),
-    onToggleSelection: (String) -> Unit = {}
+    onToggleSelection: (String) -> Unit = {},
+    playing: Boolean = false
 ) {
     if (tracks.isEmpty()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3169,7 +3230,7 @@ private fun AudioList(
     } else {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             items(tracks, key = { it.uri.toString() }) { track ->
-                AudioRow(track, current, track.uri.toString() in favorites, track.uri.toString() in selectedUris, { if (selectedUris.isEmpty()) onPlay(track) else onToggleSelection(track.uri.toString()) }, { onFavorite(track) }, { onToggleSelection(track.uri.toString()) }, { onToggleSelection(track.uri.toString()) })
+                AudioRow(track, current, track.uri.toString() in favorites, track.uri.toString() in selectedUris, { if (selectedUris.isEmpty()) onPlay(track) else onToggleSelection(track.uri.toString()) }, { onFavorite(track) }, { onToggleSelection(track.uri.toString()) }, { onToggleSelection(track.uri.toString()) }, playing)
             }
         }
     }
@@ -3184,40 +3245,43 @@ private fun AudioRow(
     onPlay: () -> Unit,
     onFavorite: (() -> Unit)?,
     onLongPress: () -> Unit,
-    onSelect: () -> Unit
+    onSelect: () -> Unit,
+    playing: Boolean = false
 ) {
     val isCurrent = current?.uri == track.uri
+    val rowShape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+        Modifier.fillMaxWidth().clip(rowShape)
             .background(if (isCurrent) SurfaceRaised else SurfaceDark)
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) Violet.copy(alpha = .52f) else GaplinPalette.OutlineSoft,
-                shape = GaplinCorners.Control
+            .then(
+                if (selected) Modifier.border(2.dp, VioletSoft, rowShape)
+                else if (isCurrent) Modifier.border(1.5.dp, Brush.linearGradient(listOf(GaplinPalette.AuroraViolet, GaplinPalette.AuroraCyan)), rowShape)
+                else Modifier.border(1.dp, GaplinPalette.OutlineSoft, rowShape)
             )
             .combinedClickable(onClick = { if (selected) onSelect() else onPlay() }, onLongClick = onLongPress)
-            .border(if (selected) 2.dp else 1.dp, if (selected) VioletSoft else GaplinPalette.OutlineSoft, GaplinCorners.Control)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selected) Icon(Icons.Default.CheckCircle, "Selecionado", tint = VioletSoft, modifier = Modifier.size(22.dp))
-        TrackArtwork(track, Modifier.size(54.dp).clip(GaplinCorners.Small))
+        TrackArtwork(track, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-            Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isCurrent) {
-                    Text(stringResource(R.string.selected_label), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .6.sp)
-                    Spacer(Modifier.width(5.dp))
-                }
-                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (isCurrent) EqualizerBars(playing, Modifier.padding(end = 4.dp))
         if (onFavorite != null) {
             IconButton(onClick = onFavorite) {
                 Icon(if (favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (favorite) "Remover dos favoritos" else "Adicionar aos favoritos", tint = if (favorite) VioletSoft else TextMuted)
             }
         }
-        Icon(Icons.Default.PlayCircleFilled, "Reproduzir", tint = VioletSoft, modifier = Modifier.size(25.dp).padding(end = 3.dp))
+        Box(
+            Modifier.size(46.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(Color(0xFF2E7CF6), Color(0xFF8B3DFF))))
+                .clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.PlayArrow, "Reproduzir", tint = Color.White, modifier = Modifier.size(24.dp))
+        }
     }
 }
 
