@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** Favorito: um URI de áudio marcado com coração. */
 @Entity(tableName = "favorites")
@@ -24,8 +26,23 @@ data class PlaylistEntity(
     @PrimaryKey val id: String,
     val name: String,
     val trackUrisJson: String,
+    /**
+     * Metadados das faixas (JSON de [PlaylistTrack]: título, artista, tipo,
+     * link de download, capa, duração). "" em playlists de antes da 1.4.45.
+     */
+    val trackSourcesJson: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/**
+ * Migração 1 -> 2 (1.4.45, bloco 2): adiciona a coluna dos metadados das
+ * faixas. Playlists antigas ficam com "" e o app trata como "sem metadados".
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE playlists ADD COLUMN trackSourcesJson TEXT NOT NULL DEFAULT ''")
+    }
+}
 
 @Dao
 interface FavoriteDao {
@@ -54,7 +71,7 @@ interface PlaylistDao {
     suspend fun deleteAll()
 }
 
-@Database(entities = [FavoriteEntity::class, PlaylistEntity::class], version = 1, exportSchema = false)
+@Database(entities = [FavoriteEntity::class, PlaylistEntity::class], version = 2, exportSchema = false)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
     abstract fun playlistDao(): PlaylistDao
@@ -69,7 +86,8 @@ abstract class LibraryDatabase : RoomDatabase() {
                     context.applicationContext,
                     LibraryDatabase::class.java,
                     "gaplin_library.db"
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
     }
 }
+

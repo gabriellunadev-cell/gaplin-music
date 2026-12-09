@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -63,10 +64,63 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             database.playlistDao().deleteAll()
             database.playlistDao().upsertAll(updated.map { playlist ->
-                PlaylistEntity(playlist.id, playlist.name, JSONArray(playlist.trackUris).toString())
+                PlaylistEntity(
+                    playlist.id,
+                    playlist.name,
+                    JSONArray(playlist.trackUris).toString(),
+                    playlist.tracks.toJsonString()
+                )
             })
             _playlists.value = updated
         }
+    }
+
+    /**
+     * Importa uma playlist compartilhada (1.4.45, bloco 2): cria a playlist
+     * local com os metadados de cada item (incluindo o link de download) e
+     * devolve a playlist criada. Os `trackUris` começam vazios — o arquivo
+     * local só existe depois do download — e os itens aparecem na tela da
+     * playlist como "a baixar" até lá. O download em si é enfileirado por
+     * quem chama (`enqueueSharedPlaylistItems`, em `PlaylistShare.kt`).
+     */
+    suspend fun importSharedPlaylist(shared: SharedPlaylist): LocalPlaylist {
+        val playlist = LocalPlaylist(
+            id = shared.id.ifBlank { java.util.UUID.randomUUID().toString() },
+            name = shared.name,
+            trackUris = emptyList(),
+            tracks = shared.items.map { item ->
+                PlaylistTrack(
+                    uri = "",
+                    title = item.title,
+                    artist = item.artist,
+                    type = item.type,
+                    downloadUrl = item.downloadUrl,
+                    coverUrl = item.coverUrl,
+                    durationMs = item.durationMs
+                )
+            }
+        )
+        withContext(Dispatchers.IO) {
+            database.playlistDao().upsertAll(
+                listOf(
+                    PlaylistEntity(
+                        playlist.id,
+                        playlist.name,
+                        "[]",
+                        playlist.tracks.toJsonString()
+                    )
+                )
+            )
+            _playlists.value = database.playlistDao().getAll().map { entity ->
+                LocalPlaylist(
+                    entity.id,
+                    entity.name,
+                    LibraryMigrationParsing.parseTrackUris(entity.trackUrisJson),
+                    parsePlaylistTracks(entity.trackSourcesJson)
+                )
+            }
+        }
+        return playlist
     }
 
     fun recordPlay(uri: String) {
@@ -88,7 +142,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun refreshFromDatabase() {
         refreshFavorites()
         _playlists.value = database.playlistDao().getAll().map { entity ->
-            LocalPlaylist(entity.id, entity.name, LibraryMigrationParsing.parseTrackUris(entity.trackUrisJson))
+            LocalPlaylist(
+                entity.id,
+                entity.name,
+                LibraryMigrationParsing.parseTrackUris(entity.trackUrisJson),
+                parsePlaylistTracks(entity.trackSourcesJson)
+            )
         }
     }
 
@@ -115,3 +174,4 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
 }
+
