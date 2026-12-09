@@ -595,11 +595,24 @@ class MainActivity : ComponentActivity() {
                                 currentAudio = currentAudio,
                                 currentVideo = currentVideo,
                                 playing = playing,
+                                playCounts = playCounts,
+                                playlists = playlists,
+                                favoriteUris = favoriteUris,
                                 onMusic = { activeTab = AppTab.MUSIC },
                                 onVideos = { activeTab = AppTab.VIDEOS },
                                 onFiles = { activeTab = AppTab.FILES },
+                                onExplore = { openTab(AppTab.EXPLORE) },
+                                onDownloads = { openTab(AppTab.DOWNLOADS) },
+                                onMore = { openTab(AppTab.MORE) },
                                 onPlayAudio = { playAudio(it, catalog.audio) },
-                                onPlayVideo = ::playVideo,
+                                onToggleFavorite = ::toggleFavorite,
+                                onOpenPlaylist = { playlistId ->
+                                    selectedPlaylistId = playlistId
+                                    activeTab = AppTab.MUSIC
+                                    musicSection = "Playlists"
+                                    musicFilter = "Todas"
+                                    selectedFilterGroup = null
+                                },
                                 onRefresh = { scanLibrary(forceRefresh = true) }
                             )
                             // Aba Playlists (1.4.44): atalho da barra inferior para a
@@ -2154,13 +2167,30 @@ private fun HomeScreen(
     currentAudio: AudioTrack?,
     currentVideo: VideoEntry?,
     playing: Boolean,
+    playCounts: Map<String, Int>,
+    playlists: List<LocalPlaylist>,
+    favoriteUris: Set<String>,
     onMusic: () -> Unit,
     onVideos: () -> Unit,
     onFiles: () -> Unit,
+    onExplore: () -> Unit,
+    onDownloads: () -> Unit,
+    onMore: () -> Unit,
     onPlayAudio: (AudioTrack) -> Unit,
-    onPlayVideo: (VideoEntry) -> Unit,
+    onToggleFavorite: (AudioTrack) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
+    // Tudo vem da biblioteca local e dos downloads do usuário: nada de
+    // catálogo externo inventado.
+    val trending = remember(catalog.audio, playCounts) {
+        catalog.audio.sortedByDescending { playCounts[it.uri.toString()] ?: 0 }.take(8)
+    }
+    val hasPlays = remember(playCounts) { playCounts.values.any { it > 0 } }
+    val newest = remember(catalog.audio) {
+        catalog.audio.sortedByDescending { it.dateAddedEpochSeconds }.take(6)
+    }
+    val libraryEmpty = catalog.audio.isEmpty() && catalog.videos.isEmpty()
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
             Box(
@@ -2186,28 +2216,36 @@ private fun HomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Button(
-                            onClick = onMusic,
+                            onClick = onExplore,
                             shape = GaplinCorners.Control,
                             colors = ButtonDefaults.buttonColors(containerColor = GaplinPalette.PrimaryDeep, contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
+                        ) {
+                            Icon(Icons.Default.Search, "Explorar", modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.home_explore_now), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(
+                            onClick = onMusic,
+                            shape = GaplinCorners.Control,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, GaplinPalette.Outline),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
                         ) {
                             Icon(Icons.Default.MusicNote, "Música", modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.home_music), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        OutlinedButton(
-                            onClick = onVideos,
-                            shape = GaplinCorners.Control,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, GaplinPalette.Outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
-                        ) {
-                            Icon(Icons.Default.Movie, "Vídeo", modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_videos), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
                     }
                 }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                HomeShortcut("Músicas", Icons.Default.MusicNote, Modifier.weight(1f), onMusic)
+                HomeShortcut("Vídeos", Icons.Default.Movie, Modifier.weight(1f), onVideos)
+                HomeShortcut("Downloads", Icons.Default.Download, Modifier.weight(1f), onDownloads)
+                HomeShortcut("Mais", Icons.Default.MoreHoriz, Modifier.weight(1f), onMore)
             }
         }
         item {
@@ -2238,37 +2276,135 @@ private fun HomeScreen(
                 Icon(Icons.Default.ChevronRight, "Abrir", tint = TextMuted)
             }
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.home_recent), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onRefresh) { Text(stringResource(R.string.home_refresh), color = VioletSoft) }
+        if (libraryEmpty) {
+            item {
+                EmptyPanel(
+                    Icons.Default.LibraryMusic,
+                    stringResource(R.string.home_empty_title),
+                    stringResource(R.string.home_empty_sub)
+                )
+            }
+        } else {
+            if (trending.isNotEmpty()) {
+                item {
+                    HomeSectionHeader(
+                        stringResource(R.string.home_trending),
+                        if (hasPlays) stringResource(R.string.home_trending_sub)
+                        else stringResource(R.string.home_trending_empty)
+                    )
+                }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(trending, key = { "trending:${it.uri}" }) { track ->
+                            TrackCard(track, playCounts[track.uri.toString()] ?: 0) { onPlayAudio(track) }
+                        }
+                    }
+                }
+            }
+            if (playlists.isNotEmpty()) {
+                item {
+                    HomeSectionHeader(
+                        stringResource(R.string.home_featured_playlists),
+                        stringResource(R.string.home_featured_playlists_sub)
+                    )
+                }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(playlists, key = { "featured:${it.id}" }) { playlist ->
+                            PlaylistHighlightCard(playlist) { onOpenPlaylist(playlist.id) }
+                        }
+                    }
+                }
+            }
+            item {
+                HomeSectionHeader(
+                    stringResource(R.string.home_new_releases),
+                    stringResource(R.string.home_new_releases_sub)
+                )
+            }
+            items(newest, key = { "new:${it.uri}" }) { track ->
+                AudioRow(
+                    track = track,
+                    current = currentAudio,
+                    favorite = track.uri.toString() in favoriteUris,
+                    selected = false,
+                    onPlay = { onPlayAudio(track) },
+                    onFavorite = { onToggleFavorite(track) },
+                    onLongPress = {},
+                    onSelect = {}
+                )
+            }
+            if (currentAudio != null || currentVideo != null) item {
+                Text(
+                    if (playing) "REPRODUZINDO AGORA" else "ÚLTIMA MÍDIA SELECIONADA",
+                    color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                )
             }
         }
-        items(catalog.audio.take(5), key = { "home:${it.uri}" }) { track ->
-            AudioRow(
-                track = track,
-                current = currentAudio,
-                favorite = false,
-                selected = false,
-                onPlay = { onPlayAudio(track) },
-                onFavorite = null,
-                onLongPress = {},
-                onSelect = {}
-            )
+    }
+}
+
+@Composable
+private fun HomeSectionHeader(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = TextMuted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HomeShortcut(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier.clip(GaplinCorners.Control)
+            .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, label, tint = VioletSoft, modifier = Modifier.size(22.dp))
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun TrackCard(track: AudioTrack, playCount: Int, onPlay: () -> Unit) {
+    Column(
+        Modifier.width(132.dp).clip(GaplinCorners.Card)
+            .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Card)
+            .clickable(onClick = onPlay).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TrackArtwork(track, Modifier.fillMaxWidth().aspectRatio(1f).clip(GaplinCorners.Small))
+        Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (playCount > 0) Text("$playCount reproduções", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun PlaylistHighlightCard(playlist: LocalPlaylist, onClick: () -> Unit) {
+    Column(
+        Modifier.width(180.dp).clip(GaplinCorners.Card)
+            .background(GaplinGradients.heroCard())
+            .border(1.dp, Color(0xFF344766), GaplinCorners.Card)
+            .clickable(onClick = onClick).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(GaplinCorners.Control).background(Violet.copy(alpha = .2f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.QueueMusic, "Playlist", tint = VioletSoft, modifier = Modifier.size(24.dp))
         }
-        items(catalog.videos.take(3), key = { "home-video:${it.uri}" }) { video ->
-            VideoRow(video) { onPlayVideo(video) }
-        }
-        if (catalog.audio.isEmpty() && catalog.videos.isEmpty()) item {
-            EmptyPanel(Icons.Default.LibraryMusic, "Sua biblioteca está vazia", "Permita o acesso a músicas e vídeos e toque em atualizar para fazer a varredura.")
-        }
-        if (currentAudio != null || currentVideo != null) item {
-            Text(
-                if (playing) "REPRODUZINDO AGORA" else "ÚLTIMA MÍDIA SELECIONADA",
-                color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold
-            )
-        }
+        Text(playlist.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${playlist.trackUris.size} músicas", color = TextMuted, fontSize = 11.sp)
     }
 }
 
