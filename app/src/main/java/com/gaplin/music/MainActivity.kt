@@ -502,6 +502,48 @@ class MainActivity : ComponentActivity() {
                 radioLoaded = true
             }
 
+
+            // Carregadores Xtream (1.4.45): funções locais precisam ser
+            // declaradas antes do primeiro uso, por isso ficam antes de
+            // connectXtreamWith e de playXtreamLive/playXtreamVod.
+
+            suspend fun loadXtreamLiveStreams(credentials: XtreamCredentials, categoryId: String?) {
+                tvSelectedLiveCategory = categoryId
+                when (val result = XtreamCodesRepository.getLiveStreams(credentials, categoryId)) {
+                    is XtreamResult.Success -> {
+                        tvLiveStreams = result.data
+                        tvError = null
+                    }
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+            }
+
+            suspend fun loadXtreamVodStreams(credentials: XtreamCredentials, categoryId: String?) {
+                tvSelectedVodCategory = categoryId
+                when (val result = XtreamCodesRepository.getVodStreams(credentials, categoryId)) {
+                    is XtreamResult.Success -> {
+                        tvVodStreams = result.data
+                        tvError = null
+                    }
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+            }
+
+            suspend fun loadXtreamCatalog(credentials: XtreamCredentials) {
+                tvLoading = true
+                when (val result = XtreamCodesRepository.getLiveCategories(credentials)) {
+                    is XtreamResult.Success -> tvLiveCategories = result.data
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+                when (val result = XtreamCodesRepository.getVodCategories(credentials)) {
+                    is XtreamResult.Success -> tvVodCategories = result.data
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+                loadXtreamLiveStreams(credentials, null)
+                loadXtreamVodStreams(credentials, null)
+                tvLoading = false
+            }
+
             // Canais de TV com Xtream Codes (1.4.45, bloco 4): autentica no
             // painel do usuário, guarda as credenciais em DataStore e carrega
             // categorias e canais ao vivo + VOD. Sem credenciais, nada disso
@@ -559,41 +601,35 @@ class MainActivity : ComponentActivity() {
                 tvCurrentVodStreamId = null
             }
 
-            suspend fun loadXtreamCatalog(credentials: XtreamCredentials) {
-                tvLoading = true
-                when (val result = XtreamCodesRepository.getLiveCategories(credentials)) {
-                    is XtreamResult.Success -> tvLiveCategories = result.data
-                    is XtreamResult.Failure -> tvError = result.message
-                }
-                when (val result = XtreamCodesRepository.getVodCategories(credentials)) {
-                    is XtreamResult.Success -> tvVodCategories = result.data
-                    is XtreamResult.Failure -> tvError = result.message
-                }
-                loadXtreamLiveStreams(credentials, null)
-                loadXtreamVodStreams(credentials, null)
-                tvLoading = false
-            }
 
-            suspend fun loadXtreamLiveStreams(credentials: XtreamCredentials, categoryId: String?) {
-                tvSelectedLiveCategory = categoryId
-                when (val result = XtreamCodesRepository.getLiveStreams(credentials, categoryId)) {
-                    is XtreamResult.Success -> {
-                        tvLiveStreams = result.data
-                        tvError = null
-                    }
-                    is XtreamResult.Failure -> tvError = result.message
+            fun playVideo(video: VideoEntry, sourceQueue: List<VideoEntry> = listOf(video)) {
+                if (!playerReady) {
+                    playbackError = "O mecanismo de reprodução ainda está iniciando."
+                    return
                 }
-            }
 
-            suspend fun loadXtreamVodStreams(credentials: XtreamCredentials, categoryId: String?) {
-                tvSelectedVodCategory = categoryId
-                when (val result = XtreamCodesRepository.getVodStreams(credentials, categoryId)) {
-                    is XtreamResult.Success -> {
-                        tvVodStreams = result.data
-                        tvError = null
-                    }
-                    is XtreamResult.Failure -> tvError = result.message
+                currentVideo = video
+                currentAudio = null
+                videoMode = true
+                showPlayer = true
+                previousVideoOrientation = requestedOrientation
+                fullscreenVideoLandscape = false
+                requestedOrientation = if (isTvDevice) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                showFullscreenVideo = true
+
+                val mediaItemBuilder = MediaItem.Builder()
+                    .setMediaId(video.uri.toString())
+                    .setUri(video.uri)
+                video.mimeType?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setMimeType)
+                val items = sourceQueue.ifEmpty { listOf(video) }.map { entry ->
+                    val builder = MediaItem.Builder().setMediaId(entry.uri.toString()).setUri(entry.uri)
+                    entry.mimeType?.takeIf { it.isNotBlank() }?.let(builder::setMimeType)
+                    builder.setMediaMetadata(MediaMetadata.Builder().setTitle(entry.title).build()).build()
                 }
+                val startIndex = sourceQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
+                player.setMediaItems(items, startIndex, 0L)
+                player.prepare()
+                player.play()
             }
 
             // Toca o canal no player de vídeo existente: o stream Xtream é um
@@ -745,35 +781,6 @@ class MainActivity : ComponentActivity() {
                 currentRadioStation = station
             }
 
-            fun playVideo(video: VideoEntry, sourceQueue: List<VideoEntry> = listOf(video)) {
-                if (!playerReady) {
-                    playbackError = "O mecanismo de reprodução ainda está iniciando."
-                    return
-                }
-
-                currentVideo = video
-                currentAudio = null
-                videoMode = true
-                showPlayer = true
-                previousVideoOrientation = requestedOrientation
-                fullscreenVideoLandscape = false
-                requestedOrientation = if (isTvDevice) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                showFullscreenVideo = true
-
-                val mediaItemBuilder = MediaItem.Builder()
-                    .setMediaId(video.uri.toString())
-                    .setUri(video.uri)
-                video.mimeType?.takeIf { it.isNotBlank() }?.let(mediaItemBuilder::setMimeType)
-                val items = sourceQueue.ifEmpty { listOf(video) }.map { entry ->
-                    val builder = MediaItem.Builder().setMediaId(entry.uri.toString()).setUri(entry.uri)
-                    entry.mimeType?.takeIf { it.isNotBlank() }?.let(builder::setMimeType)
-                    builder.setMediaMetadata(MediaMetadata.Builder().setTitle(entry.title).build()).build()
-                }
-                val startIndex = sourceQueue.indexOfFirst { it.uri == video.uri }.coerceAtLeast(0)
-                player.setMediaItems(items, startIndex, 0L)
-                player.prepare()
-                player.play()
-            }
 
             // Rádio Online (1.4.45, bloco 3): carrega o top Brasil ao abrir a
             // aba e busca por nome com debounce de 500 ms; sem texto, volta
@@ -1556,7 +1563,7 @@ class MainActivity : ComponentActivity() {
                             AppTab.COUPONS -> SoonScreen(
                                 title = "Cupons e Ofertas",
                                 message = "Cupons e ofertas exclusivas estão chegando ao Gaplin. Fique de olho nas próximas atualizações.",
-                                icon = Icons.Default.CardGift,
+                                icon = Icons.Default.CardGiftcard,
                                 onBack = { activeTab = AppTab.HOME }
                             )
                             AppTab.HELP -> SoonScreen(
@@ -2426,7 +2433,7 @@ private fun GaplinDrawerContent(
             DrawerSectionLabel("Gaplin")
             DrawerItem("Seja Premium", Icons.Default.Diamond, activeTab == AppTab.PREMIUM) { onNavigate(AppTab.PREMIUM, null) }
             DrawerItem("Convidar Amigos", Icons.Default.GroupAdd, activeTab == AppTab.INVITE) { onNavigate(AppTab.INVITE, null) }
-            DrawerItem("Cupons e Ofertas", Icons.Default.CardGift, activeTab == AppTab.COUPONS) { onNavigate(AppTab.COUPONS, null) }
+            DrawerItem("Cupons e Ofertas", Icons.Default.CardGiftcard, activeTab == AppTab.COUPONS) { onNavigate(AppTab.COUPONS, null) }
             HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
             DrawerSectionLabel("Aplicativo")
             DrawerItem("Configurações", Icons.Default.Settings, activeTab == AppTab.SETTINGS) { onNavigate(AppTab.SETTINGS, null) }
