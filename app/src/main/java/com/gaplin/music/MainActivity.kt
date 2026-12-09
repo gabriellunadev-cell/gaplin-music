@@ -193,6 +193,11 @@ class MainActivity : ComponentActivity() {
             var showFullscreenVideo by remember { mutableStateOf(false) }
             var showMusicPlayer by remember { mutableStateOf(false) }
             var musicSection by remember { mutableStateOf("Músicas") }
+            // Filtro de visualização da aba Música (1.4.44): Todas / Por
+            // categoria (gênero) / Por pasta. Vale enquanto o app estiver
+            // aberto; trocar de aba não o perde.
+            var musicFilter by remember { mutableStateOf("Todas") }
+            var selectedFilterGroup by remember { mutableStateOf<String?>(null) }
             var selectedMusicGroup by remember { mutableStateOf<String?>(null) }
             val playlists by libraryViewModel.playlists.collectAsState()
             var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
@@ -220,6 +225,7 @@ class MainActivity : ComponentActivity() {
                 enabled = selectedFolder != null || selectedSeries != null ||
                     selectedPlaylistId != null || selectedDevicePlaylistId != null ||
                     selectedMusicGroup != null || selectedSmartGenre != null ||
+                    selectedFilterGroup != null ||
                     activeTab == AppTab.ABOUT
             ) {
                 when {
@@ -228,6 +234,7 @@ class MainActivity : ComponentActivity() {
                     selectedPlaylistId != null -> selectedPlaylistId = null
                     selectedDevicePlaylistId != null -> selectedDevicePlaylistId = null
                     selectedMusicGroup != null -> selectedMusicGroup = null
+                    selectedFilterGroup != null -> selectedFilterGroup = null
                     selectedSmartGenre != null -> selectedSmartGenre = null
                     activeTab == AppTab.ABOUT -> activeTab = AppTab.MORE
                 }
@@ -490,12 +497,15 @@ class MainActivity : ComponentActivity() {
                                             // Playlists da aba Música.
                                             activeTab = AppTab.MUSIC
                                             musicSection = "Playlists"
+                                            musicFilter = "Todas"
+                                            selectedFilterGroup = null
                                         } else {
                                             activeTab = tab
                                         }
                                         selectedFolder = null
                                         selectedSeries = null
                                         selectedMusicGroup = null
+                                        selectedFilterGroup = null
                                         selectedPlaylistId = null
                                         selectedDevicePlaylistId = null
                                         search = ""
@@ -585,6 +595,32 @@ class MainActivity : ComponentActivity() {
                                         Text(stringResource(R.string.dialog_select_delete), fontSize = 11.sp)
                                     }
                                 }
+                                // Filtro de visualização (1.4.44): Todas / Por categoria / Por pasta.
+                                Row(
+                                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf("Todas", "Por categoria", "Por pasta").forEach { filter ->
+                                        FilterChip(
+                                            selected = musicFilter == filter,
+                                            onClick = { musicFilter = filter; selectedFilterGroup = null },
+                                            label = { Text(filter, fontSize = 12.sp, fontWeight = if (musicFilter == filter) FontWeight.SemiBold else FontWeight.Medium) },
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = Violet.copy(alpha = .24f),
+                                                selectedLabelColor = Color.White,
+                                                labelColor = TextMuted
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = musicFilter == filter,
+                                                borderColor = GaplinPalette.Outline,
+                                                selectedBorderColor = Violet.copy(alpha = .72f)
+                                            )
+                                        )
+                                    }
+                                }
+                                if (musicFilter == "Todas") {
                                 Row(
                                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -614,6 +650,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 }
+                                }
                                 SearchBox(search) { search = it }
                                 val filtered = remember(catalog.audio, search) {
                                     catalog.audio.filter {
@@ -629,6 +666,47 @@ class MainActivity : ComponentActivity() {
                                         else -> emptyMap()
                                     }
                                 }
+                                val filterGroups = remember(filtered, musicFilter) {
+                                    when (musicFilter) {
+                                        "Por pasta" -> filtered.groupBy { it.folderPath }
+                                        "Por categoria" -> MusicGenreClassifier.tracksByGenre(filtered)
+                                        else -> emptyMap()
+                                    }
+                                }
+                                val sortedFilterGroups = remember(filterGroups) { filterGroups.keys.sortedBy { it.lowercase() } }
+                                if (musicFilter != "Todas") {
+                                    // Visão agrupada do filtro (1.4.44): cartões por
+                                    // pasta ou por categoria; tocar abre as faixas.
+                                    if (selectedFilterGroup != null) {
+                                        val filterTracks = filterGroups[selectedFilterGroup].orEmpty()
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = { selectedFilterGroup = null }) {
+                                                Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft)
+                                            }
+                                            Text(selectedFilterGroup!!.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                        AudioList(
+                                            filterTracks, currentAudio, favoriteUris,
+                                            { playAudio(it, filterTracks) }, ::toggleFavorite,
+                                            selectedUris = selectedContentUris,
+                                            onToggleSelection = ::toggleContentSelection
+                                        )
+                                    } else if (filterGroups.isEmpty()) {
+                                        EmptyPanel(Icons.Default.LibraryMusic, "Nada encontrado", "Adicione músicas à biblioteca e atualize a varredura.")
+                                    } else {
+                                        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                                            items(sortedFilterGroups, key = { it }) { group ->
+                                                MusicGroupCard(
+                                                    title = group.substringAfterLast('/'),
+                                                    subtitle = if (musicFilter == "Por pasta") group else "Categoria",
+                                                    count = filterGroups[group].orEmpty().size,
+                                                    icon = if (musicFilter == "Por pasta") Icons.Default.Folder else Icons.Default.Category,
+                                                    onClick = { selectedFilterGroup = group }
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
                                 when (musicSection) {
                                     "Músicas" -> AudioList(
                                         filtered, currentAudio, favoriteUris,
@@ -849,6 +927,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                }
                             }
                             AppTab.FAVORITES -> {
                                 ScreenHeading(stringResource(R.string.favorites_title), "${favoriteUris.size} músicas salvas")
@@ -943,6 +1022,8 @@ class MainActivity : ComponentActivity() {
                                 onPlaylists = {
                                     activeTab = AppTab.MUSIC
                                     musicSection = "Playlists"
+                                    musicFilter = "Todas"
+                                    selectedFilterGroup = null
                                     selectedPlaylistId = null
                                     selectedDevicePlaylistId = null
                                 },
