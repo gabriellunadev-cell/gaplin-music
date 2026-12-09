@@ -46,6 +46,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val radioFavorites: StateFlow<List<RadioStation>> = preferences.radioFavorites
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Credenciais Xtream Codes (1.4.45, bloco 4), só no aparelho (DataStore). */
+    val xtreamCredentials: StateFlow<XtreamCredentials?> = preferences.xtreamCredentials
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             migrateLegacyIfNeeded()
@@ -61,6 +65,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 database.favoriteDao().insert(FavoriteEntity(uri))
             }
             refreshFavorites()
+        }
+    }
+
+    /** Guarda as credenciais Xtream após a autenticação dar certo. */
+    fun saveXtreamCredentials(credentials: XtreamCredentials) {
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.saveXtreamCredentials(credentials)
+        }
+    }
+
+    /** Desconecta e esquece as credenciais Xtream guardadas no aparelho. */
+    fun clearXtreamCredentials() {
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.saveXtreamCredentials(null)
         }
     }
 

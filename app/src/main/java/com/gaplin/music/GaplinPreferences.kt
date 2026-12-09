@@ -21,6 +21,7 @@ class GaplinPreferences(private val context: Context) {
 
     private val playCountsKey = stringPreferencesKey("play_counts_json")
     private val radioFavoritesKey = stringPreferencesKey("radio_favorites_json")
+    private val xtreamCredentialsKey = stringPreferencesKey("xtream_credentials_json")
 
     /** Mapa uri -> nº de reproduções, observado como Flow. */
     val playCounts: Flow<Map<String, Int>> = context.gaplinDataStore.data.map { prefs ->
@@ -50,7 +51,33 @@ class GaplinPreferences(private val context: Context) {
         context.gaplinDataStore.edit { it[radioFavoritesKey] = json.toString() }
     }
 
+    /**
+     * Credenciais do painel Xtream Codes do usuário (1.4.45, bloco 4):
+     * ficam SÓ no aparelho, em DataStore, e nunca vão para o código nem
+     * para logs. `null` = desconectado (a chave é removida).
+     */
+    val xtreamCredentials: Flow<XtreamCredentials?> =
+        context.gaplinDataStore.data.map { prefs ->
+            parseXtreamCredentials(prefs[xtreamCredentialsKey] ?: "")
+        }
+
+    suspend fun saveXtreamCredentials(credentials: XtreamCredentials?) {
+        context.gaplinDataStore.edit { prefs ->
+            if (credentials == null) {
+                prefs.remove(xtreamCredentialsKey)
+            } else {
+                prefs[xtreamCredentialsKey] = credentials.toJson().toString()
+            }
+        }
+    }
+
     companion object {
+        fun parseXtreamCredentials(raw: String): XtreamCredentials? =
+            runCatching {
+                if (raw.isBlank()) return null
+                XtreamCredentials.fromJson(JSONObject(raw))
+            }.getOrNull()
+
         fun parseRadioFavorites(raw: String): List<RadioStation> =
             runCatching {
                 val array = JSONArray(raw)
