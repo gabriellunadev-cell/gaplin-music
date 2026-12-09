@@ -8,7 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.FastOutSlowEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -128,7 +128,7 @@ private val TextMuted = GaplinPalette.TextSecondary
 private val CrownIcon: ImageVector by lazy {
     ImageVector.Builder("Crown", 24.dp, 24.dp, 24f, 24f)
         .addPath(
-            PathParser().parsePathString("M3 16V8l4.5 3L12 4l4.5 7L21 8v8H3zm1 2h16v2H4v-2z"),
+            PathParser().parsePathString("M3 16V8l4.5 3L12 4l4.5 7L21 8v8H3zm1 2h16v2H4v-2z").toPathNodes(),
             fill = SolidColor(Color.Black)
         )
         .build()
@@ -3653,7 +3653,7 @@ private fun EqualizerBars(playing: Boolean, modifier: Modifier = Modifier) {
                 initialValue = 0.25f,
                 targetValue = target,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(420 + index * 130, easing = FastOutSlowEasing),
+                    animation = tween(420 + index * 130, easing = FastOutSlowInEasing),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "eq$index"
