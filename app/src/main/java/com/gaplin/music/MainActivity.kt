@@ -575,7 +575,11 @@ class MainActivity : ComponentActivity() {
                                 onPlayVideo = ::playVideo,
                                 onRefresh = { scanLibrary(forceRefresh = true) }
                             )
-                            AppTab.MUSIC -> {
+                            // Aba Playlists (1.4.44): atalho da barra inferior para a
+                            // seção Playlists da aba Música — o toque já ajusta
+                            // activeTab = MUSIC e musicSection = "Playlists", então
+                            // PLAYLISTS renderiza o mesmo conteúdo de MUSIC.
+                            AppTab.MUSIC, AppTab.PLAYLISTS -> {
                                 ScreenHeading(stringResource(R.string.music_title), "${catalog.audio.size} faixas na biblioteca")
                                 Row(
                                     Modifier.fillMaxWidth(),
