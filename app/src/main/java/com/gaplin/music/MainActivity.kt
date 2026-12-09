@@ -34,6 +34,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -211,6 +212,26 @@ class MainActivity : ComponentActivity() {
             var scanInProgress by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             val snackbarHostState = remember { SnackbarHostState() }
+
+            // Voltar do sistema sobe um nível em vez de sair do app: pasta ->
+            // lista de pastas, playlist/grupo/gênero -> lista, série -> vídeos,
+            // Sobre -> Mais. Sem detalhe aberto, o voltar sai do app (padrão).
+            BackHandler(
+                enabled = selectedFolder != null || selectedSeries != null ||
+                    selectedPlaylistId != null || selectedDevicePlaylistId != null ||
+                    selectedMusicGroup != null || selectedSmartGenre != null ||
+                    activeTab == AppTab.ABOUT
+            ) {
+                when {
+                    selectedFolder != null -> selectedFolder = null
+                    selectedSeries != null -> selectedSeries = null
+                    selectedPlaylistId != null -> selectedPlaylistId = null
+                    selectedDevicePlaylistId != null -> selectedDevicePlaylistId = null
+                    selectedMusicGroup != null -> selectedMusicGroup = null
+                    selectedSmartGenre != null -> selectedSmartGenre = null
+                    activeTab == AppTab.ABOUT -> activeTab = AppTab.MORE
+                }
+            }
 
             LaunchedEffect(playbackAudioSessionId) {
                 if (playbackAudioSessionId > 0) {
@@ -875,7 +896,10 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { selectedFolder = null }) { Icon(Icons.Default.ArrowBack, "Voltar", tint = VioletSoft) }
-                                        Text(selectedFolder!!.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.Bold)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(selectedFolder!!.substringAfterLast('/'), color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(selectedFolder!!, color = TextMuted, fontSize = 11.sp)
+                                        }
                                     }
                                     val folderAudio = remember(catalog.audio, selectedFolder) { catalog.audio.filter { it.folderPath == selectedFolder } }
                                     val folderVideos = remember(catalog.videos, selectedFolder) { catalog.videos.filter { it.folderPath == selectedFolder } }
