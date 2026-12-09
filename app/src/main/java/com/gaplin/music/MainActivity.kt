@@ -111,7 +111,7 @@ private val TextMuted = GaplinPalette.TextSecondary
 
 
 private enum class AppTab(val label: String) {
-    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre")
+    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre"), PLAYLISTS("Playlists")
 }
 
 class MainActivity : ComponentActivity() {
@@ -475,13 +475,24 @@ class MainActivity : ComponentActivity() {
                             containerColor = GaplinPalette.NavigationGlass,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.MORE).forEach { tab ->
+                            listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.PLAYLISTS, AppTab.MORE).forEach { tab ->
                                 val moreSelected = activeTab in setOf(AppTab.HOME, AppTab.FILES, AppTab.FAVORITES, AppTab.MORE, AppTab.ABOUT)
-                                val isSelected = if (tab == AppTab.MORE) moreSelected else activeTab == tab
+                                val isSelected = when (tab) {
+                                    AppTab.MORE -> moreSelected
+                                    AppTab.PLAYLISTS -> activeTab == AppTab.MUSIC && musicSection == "Playlists"
+                                    else -> activeTab == tab
+                                }
                                 NavigationBarItem(
                                     selected = isSelected,
                                     onClick = {
-                                        activeTab = tab
+                                        if (tab == AppTab.PLAYLISTS) {
+                                            // Aba Playlists (1.4.44): atalho para a seção
+                                            // Playlists da aba Música.
+                                            activeTab = AppTab.MUSIC
+                                            musicSection = "Playlists"
+                                        } else {
+                                            activeTab = tab
+                                        }
                                         selectedFolder = null
                                         selectedSeries = null
                                         selectedMusicGroup = null
@@ -495,6 +506,7 @@ class MainActivity : ComponentActivity() {
                                                 AppTab.MUSIC -> Icons.Default.MusicNote
                                                 AppTab.VIDEOS -> Icons.Default.VideoLibrary
                                                 AppTab.DOWNLOADS -> Icons.Default.Download
+                                                AppTab.PLAYLISTS -> Icons.Default.QueueMusic
                                                 else -> Icons.Default.MoreHoriz
                                             },
                                             contentDescription = tab.label,
@@ -504,7 +516,7 @@ class MainActivity : ComponentActivity() {
                                     label = {
                                         Text(
                                             tab.label,
-                                            fontSize = 11.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                         )
                                     },
