@@ -1,4 +1,3 @@
-FILE-SHA: e0e882f41c08054f2cf8f91b2f0a977020dcf790
 package com.gaplin.music
 
 import androidx.compose.ui.graphics.vector.ImageVector
