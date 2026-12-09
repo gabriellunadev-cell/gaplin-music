@@ -189,7 +189,17 @@ class MainActivity : ComponentActivity() {
             var activeTab by remember { mutableStateOf(AppTab.HOME) }
             var search by remember { mutableStateOf("") }
             var exploreQuery by remember { mutableStateOf("") }
+            // Rádio Online (1.4.45, bloco 3): busca, top Brasil, favoritas.
+            var radioQuery by remember { mutableStateOf("") }
+            var radioStations by remember { mutableStateOf<List<RadioStation>>(emptyList()) }
+            var radioTopStations by remember { mutableStateOf<List<RadioStation>>(emptyList()) }
+            var radioLoading by remember { mutableStateOf(false) }
+            var radioError by remember { mutableStateOf<String?>(null) }
+            var radioSource by remember { mutableStateOf(RadioSource.CURATED) }
+            var radioLoaded by remember { mutableStateOf(false) }
+            var currentRadioStation by remember { mutableStateOf<RadioStation?>(null) }
             val favoriteUris by libraryViewModel.favoriteUris.collectAsState()
+            val radioFavorites by libraryViewModel.radioFavorites.collectAsState()
             val playCounts by libraryViewModel.playCounts.collectAsState()
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
             var currentVideo by remember { mutableStateOf<VideoEntry?>(null) }
@@ -457,6 +467,20 @@ class MainActivity : ComponentActivity() {
                 libraryViewModel.toggleFavorite(track.uri.toString())
             }
 
+            // Rádio Online (1.4.45, bloco 3): top Brasil do Radio Browser, com
+            // lista curada de reserva quando a API não responde.
+            suspend fun loadRadioTop() {
+                radioLoading = true
+                radioError = null
+                val result = RadioBrowserRepository.loadBrazilianStations()
+                radioTopStations = result.stations
+                radioStations = result.stations
+                radioSource = result.source
+                radioError = result.errorMessage
+                radioLoading = false
+                radioLoaded = true
+            }
+
             // Navegação do drawer / telas novas (bloco 1, 1.4.45): troca a aba,
             // opcionalmente abre uma seção da aba Música e limpa detalhes abertos.
             fun openTab(tab: AppTab, section: String? = null) {
@@ -514,6 +538,26 @@ class MainActivity : ComponentActivity() {
                 player.play()
             }
 
+            // Rádio Online (1.4.45, bloco 3): toca o stream no player
+            // existente. Tocar na estação que já está tocando pausa; tocar de
+            // novo retoma. A faixa é um AudioTrack com o Uri do stream, então
+            // mini player e player em tela cheia funcionam sem mudança.
+            fun playRadio(station: RadioStation) {
+                if (!playerReady) {
+                    playbackError = "O mecanismo de reprodução ainda está iniciando."
+                    return
+                }
+                if (currentRadioStation?.streamUrl == station.streamUrl &&
+                    currentAudio?.uri.toString() == station.streamUrl
+                ) {
+                    if (player.isPlaying) player.pause() else player.play()
+                    return
+                }
+                val track = station.toAudioTrack()
+                playAudio(track, listOf(track))
+                currentRadioStation = station
+            }
+
             fun playVideo(video: VideoEntry, sourceQueue: List<VideoEntry> = listOf(video)) {
                 if (!playerReady) {
                     playbackError = "O mecanismo de reprodução ainda está iniciando."
@@ -542,6 +586,31 @@ class MainActivity : ComponentActivity() {
                 player.setMediaItems(items, startIndex, 0L)
                 player.prepare()
                 player.play()
+            }
+
+            // Rádio Online (1.4.45, bloco 3): carrega o top Brasil ao abrir a
+            // aba e busca por nome com debounce de 500 ms; sem texto, volta
+            // ao top carregado.
+            LaunchedEffect(activeTab) {
+                if (activeTab == AppTab.RADIO && !radioLoaded) loadRadioTop()
+            }
+            LaunchedEffect(radioQuery, activeTab) {
+                if (activeTab != AppTab.RADIO) return@LaunchedEffect
+                if (radioQuery.isBlank()) {
+                    if (radioLoaded) {
+                        radioStations = radioTopStations
+                        radioError = null
+                    }
+                    return@LaunchedEffect
+                }
+                delay(500)
+                if (radioQuery.isBlank() || activeTab != AppTab.RADIO) return@LaunchedEffect
+                radioLoading = true
+                val result = RadioBrowserRepository.searchStations(radioQuery)
+                radioStations = result.stations
+                radioSource = result.source
+                radioError = result.errorMessage
+                radioLoading = false
             }
 
             MaterialTheme(
@@ -1198,13 +1267,24 @@ class MainActivity : ComponentActivity() {
                                 onFavorites = { openTab(AppTab.FAVORITES) },
                                 onDownloads = { openTab(AppTab.DOWNLOADS) }
                             )
-                            // Rádio e TV (bloco 1, 1.4.45): destinos placeholder com
-                            // texto "em breve" — os blocos de rádio e TV preenchem
-                            // estas telas nas próximas etapas.
-                            AppTab.RADIO -> SoonScreen(
-                                title = "Rádio Online",
-                                message = "As rádios online estão chegando ao Gaplin. Em breve você vai ouvir suas estações favoritas direto do app.",
-                                icon = Icons.Default.Radio,
+                            // Rádio Online (1.4.45, bloco 3): tela real com busca,
+                            // top Brasil e favoritas. TV continua placeholder até
+                            // o bloco próprio.
+                            AppTab.RADIO -> RadioScreen(
+                                query = radioQuery,
+                                onQueryChange = { radioQuery = it },
+                                stations = radioStations,
+                                favorites = radioFavorites,
+                                isLoading = radioLoading,
+                                errorMessage = radioError,
+                                source = radioSource,
+                                favoriteUrls = radioFavorites.map { it.streamUrl }.toSet(),
+                                currentStreamUrl = currentAudio?.uri?.toString()
+                                    ?.takeIf { it == currentRadioStation?.streamUrl },
+                                playing = playing,
+                                onPlay = ::playRadio,
+                                onToggleFavorite = { libraryViewModel.toggleRadioFavorite(it) },
+                                onRetry = { scope.launch { loadRadioTop() } },
                                 onBack = { activeTab = AppTab.HOME }
                             )
                             AppTab.TV -> SoonScreen(
@@ -1417,8 +1497,16 @@ class MainActivity : ComponentActivity() {
                                     player = player,
                                     track = currentAudio!!,
                                     queue = playbackQueue.ifEmpty { catalog.audio },
-                                    favorite = currentAudio!!.uri.toString() in favoriteUris,
-                                    onFavorite = { toggleFavorite(currentAudio!!) },
+                                    favorite = run {
+                                        val radio = currentRadioStation?.takeIf { it.streamUrl == currentAudio!!.uri.toString() }
+                                        if (radio != null) radio.streamUrl in radioFavorites.map { it.streamUrl }
+                                        else currentAudio!!.uri.toString() in favoriteUris
+                                    },
+                                    onFavorite = {
+                                        val radio = currentRadioStation?.takeIf { it.streamUrl == currentAudio!!.uri.toString() }
+                                        if (radio != null) libraryViewModel.toggleRadioFavorite(radio)
+                                        else toggleFavorite(currentAudio!!)
+                                    },
                                     onAddToPlaylist = { trackToAdd = currentAudio; showPlaylistPicker = true },
                                     onStartTimer = ::startSleepTimer,
                                     onCancelTimer = ::cancelSleepTimer,
