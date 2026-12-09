@@ -9,12 +9,22 @@
     <string name="brand_tagline">MÚSICA  •  VÍDEO  •  DOWNLOADS</string>
 
     <!-- Início -->
-    <string name="home_hero_title">Seu entretenimento.\nDo seu jeito.</string>
-    <string name="home_hero_subtitle">Músicas, filmes e séries organizados em um só lugar.</string>
+    <string name="home_hero_title">Sua música em qualquer lugar!</string>
+    <string name="home_hero_subtitle">Suas músicas, vídeos e downloads em um só lugar.</string>
     <string name="home_music">Músicas</string>
     <string name="home_videos">Vídeos</string>
     <string name="home_recent">Adicionados recentemente</string>
     <string name="home_refresh">Atualizar</string>
+    <string name="home_explore_now">Explorar agora</string>
+    <string name="home_trending">Em alta agora</string>
+    <string name="home_trending_sub">As mais tocadas da sua biblioteca</string>
+    <string name="home_trending_empty">Toque em uma música para ouvir — as mais tocadas aparecem aqui.</string>
+    <string name="home_featured_playlists">Playlists em destaque</string>
+    <string name="home_featured_playlists_sub">Suas playlists, prontas para tocar</string>
+    <string name="home_new_releases">Novos lançamentos</string>
+    <string name="home_new_releases_sub">Adicionados recentemente à biblioteca</string>
+    <string name="home_empty_title">Sua biblioteca está vazia</string>
+    <string name="home_empty_sub">Baixe músicas na aba Downloads ou importe seus arquivos para começar.</string>
     <string name="home_search_hint">Buscar nesta biblioteca</string>
     <string name="home_explorer_title">Explorador de arquivos</string>
     <string name="home_explorer_subtitle">Navegue por pastas de áudio e vídeo</string>
