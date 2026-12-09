@@ -197,8 +197,8 @@ object XtreamCodesRepository {
         credentials: XtreamCredentials,
         categoryId: String? = null
     ): XtreamResult<List<XtreamLiveStream>> = withContext(Dispatchers.IO) {
-        val params = if (categoryId.isNullOrBlank()) null
-        else mapOf("category_id" to categoryId)
+        val params: Map<String, String> = if (categoryId.isNullOrBlank()) emptyMap()
+        else mapOf("category_id" to categoryId.orEmpty())
         val (code, body) = get(playerApiUrl(credentials, "get_live_streams", params))
         if (body == null) return@withContext XtreamResult.Failure(friendlyError(code, null))
         val streams = parseLiveStreams(body)
@@ -213,8 +213,8 @@ object XtreamCodesRepository {
         credentials: XtreamCredentials,
         categoryId: String? = null
     ): XtreamResult<List<XtreamVodStream>> = withContext(Dispatchers.IO) {
-        val params = if (categoryId.isNullOrBlank()) null
-        else mapOf("category_id" to categoryId)
+        val params: Map<String, String> = if (categoryId.isNullOrBlank()) emptyMap()
+        else mapOf("category_id" to categoryId.orEmpty())
         val (code, body) = get(playerApiUrl(credentials, "get_vod_streams", params))
         if (body == null) return@withContext XtreamResult.Failure(friendlyError(code, null))
         val streams = parseVodStreams(body)
