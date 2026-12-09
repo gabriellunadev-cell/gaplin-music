@@ -130,19 +130,19 @@ private val CrownIcon: ImageVector by lazy {
         .addPath(
             pathData = listOf(
                 PathNode.MoveTo(3f, 16f),
-                PathNode.VerticalLineTo(8f),
+                PathNode.LineTo(3f, 8f),
                 PathNode.LineTo(7.5f, 11f),
                 PathNode.LineTo(12f, 4f),
                 PathNode.LineTo(16.5f, 11f),
                 PathNode.LineTo(21f, 8f),
-                PathNode.VerticalLineTo(16f),
-                PathNode.HorizontalLineTo(3f),
+                PathNode.LineTo(21f, 16f),
+                PathNode.LineTo(3f, 16f),
                 PathNode.Close,
                 PathNode.MoveTo(4f, 18f),
-                PathNode.HorizontalLineTo(20f),
-                PathNode.VerticalLineTo(20f),
-                PathNode.HorizontalLineTo(4f),
-                PathNode.VerticalLineTo(18f),
+                PathNode.LineTo(20f, 18f),
+                PathNode.LineTo(20f, 20f),
+                PathNode.LineTo(4f, 20f),
+                PathNode.LineTo(4f, 18f),
                 PathNode.Close
             ),
             fill = SolidColor(Color.Black)
