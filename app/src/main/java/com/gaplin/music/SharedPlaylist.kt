@@ -224,7 +224,8 @@ internal object Base64Url {
 
     fun decode(text: String): ByteArray {
         val clean = text.trim().trimEnd('=')
-        require(clean.isNotEmpty()) { "Código vazio." }
+        // Entrada vazia decodifica para vazio: encode de ByteArray(0) é "".
+        if (clean.isEmpty()) return ByteArray(0)
         require(clean.length % 4 != 1) { "Código com tamanho inválido." }
         require(clean.all { it in ALPHABET }) { "Código com caracteres inválidos." }
         val result = ArrayList<Byte>(clean.length * 3 / 4 + 3)
