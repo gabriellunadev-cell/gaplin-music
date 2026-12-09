@@ -1430,7 +1430,12 @@ private fun MoreScreen(
     onManager: () -> Unit,
     onAbout: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(vertical = 10.dp)) {
+    // A lista rola: sem rolagem, os últimos itens (Sobre e licenças) ficavam
+    // cortados na parte inferior, atrás do mini player.
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(top = 10.dp, bottom = 16.dp)
+    ) {
         ScreenHeading(stringResource(R.string.more_title), stringResource(R.string.more_subtitle))
         MoreOptionCard(stringResource(R.string.more_home), stringResource(R.string.more_home_sub), Icons.Default.Home, onHome)
         MoreOptionCard(stringResource(R.string.more_folders), stringResource(R.string.more_folders_sub), Icons.Default.FolderOpen, onFolders)
