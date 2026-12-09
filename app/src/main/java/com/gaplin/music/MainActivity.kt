@@ -1,11 +1,18 @@
 package com.gaplin.music
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.SolidColor
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -115,6 +122,17 @@ private val Violet = GaplinPalette.Primary
 private val VioletSoft = GaplinPalette.PrimarySoft
 private val Cyan = GaplinPalette.Secondary
 private val TextMuted = GaplinPalette.TextSecondary
+
+/** Coroa desenhada à mão (não existe ícone de coroa no Material): usada no
+ *  "Seja Premium" do drawer e no cartão Premium dourado. */
+private val CrownIcon: ImageVector by lazy {
+    ImageVector.Builder("Crown", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            PathParser().parsePathString("M3 16V8l4.5 3L12 4l4.5 7L21 8v8H3zm1 2h16v2H4v-2z"),
+            fill = SolidColor(Color.Black)
+        )
+        .build()
+}
 
 
 private enum class AppTab(val label: String) {
@@ -868,53 +886,61 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     bottomBar = {
-                        NavigationBar(
-                            modifier = Modifier.focusGroup(),
-                            containerColor = GaplinPalette.NavigationGlass,
+                        Surface(
+                            color = GaplinPalette.NavigationGlass,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.DOWNLOADS, AppTab.PROFILE).forEach { tab ->
-                                val isSelected = activeTab == tab
-                                NavigationBarItem(
-                                    selected = isSelected,
-                                    onClick = {
-                                        activeTab = tab
-                                        selectedFolder = null
-                                        selectedSeries = null
-                                        selectedMusicGroup = null
-                                        selectedFilterGroup = null
-                                        selectedPlaylistId = null
-                                        selectedDevicePlaylistId = null
-                                        search = ""
-                                    },
-                                    icon = {
+                            Row(
+                                Modifier.fillMaxWidth().navigationBarsPadding()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly
+                            ) {
+                                listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.DOWNLOADS, AppTab.PROFILE).forEach { tab ->
+                                    val isSelected = activeTab == tab
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .then(
+                                                if (isSelected) Modifier.background(
+                                                    Brush.linearGradient(
+                                                        listOf(Color(0xFF8B3DFF), Color(0xFF6D28D9))
+                                                    )
+                                                ) else Modifier
+                                            )
+                                            .clickable {
+                                                activeTab = tab
+                                                selectedFolder = null
+                                                selectedSeries = null
+                                                selectedMusicGroup = null
+                                                selectedFilterGroup = null
+                                                selectedPlaylistId = null
+                                                selectedDevicePlaylistId = null
+                                                search = ""
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
                                         Icon(
                                             when (tab) {
                                                 AppTab.HOME -> Icons.Default.Home
-                                                AppTab.EXPLORE -> Icons.Default.Search
+                                                AppTab.EXPLORE -> Icons.Default.Explore
                                                 AppTab.DOWNLOADS -> Icons.Default.Download
                                                 AppTab.PROFILE -> Icons.Default.Person
                                                 else -> Icons.Default.MoreHoriz
                                             },
                                             contentDescription = tab.label,
+                                            tint = if (isSelected) Color.White else TextMuted,
                                             modifier = Modifier.size(if (isSelected) 23.dp else 21.dp)
                                         )
-                                    },
-                                    label = {
+                                        Spacer(Modifier.height(3.dp))
                                         Text(
                                             tab.label,
+                                            color = if (isSelected) Color.White else TextMuted,
                                             fontSize = 10.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                                         )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color.White,
-                                        selectedTextColor = VioletSoft,
-                                        indicatorColor = Violet.copy(alpha = .22f),
-                                        unselectedIconColor = TextMuted,
-                                        unselectedTextColor = TextMuted
-                                    )
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -2369,6 +2395,8 @@ private fun AboutScreen(onBack: () -> Unit) {
 }
 
 
+/** Menu lateral conforme a referência: logo GAPLIN/MUSIC em gradiente, cartão
+ *  do usuário, 17 itens na ordem da referência e cartão Premium dourado no rodapé. */
 @Composable
 private fun GaplinDrawerContent(
     activeTab: AppTab,
@@ -2377,11 +2405,21 @@ private fun GaplinDrawerContent(
     onExit: () -> Unit
 ) {
     ModalDrawerSheet(
-        drawerContainerColor = GaplinPalette.Navigation,
+        drawerContainerColor = Color(0xFF070B1E),
         drawerContentColor = GaplinPalette.TextPrimary
     ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF1B2C66).copy(alpha = .55f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            Color(0xFF16265C).copy(alpha = .45f)
+                        )
+                    )
+                )
                 .padding(vertical = 12.dp)
         ) {
             Row(
@@ -2403,11 +2441,17 @@ private fun GaplinDrawerContent(
                 }
                 Column(Modifier.weight(1f).padding(start = 11.dp)) {
                     Text(
-                        "GAPLIN MUSIC",
+                        "GAPLIN",
                         color = Color.White,
-                        fontSize = 17.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.1.sp
+                        letterSpacing = 2.6.sp
+                    )
+                    GaplinGradientTitle(
+                        "MUSIC",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 26.sp
                     )
                     Text(
                         stringResource(R.string.brand_tagline),
@@ -2417,67 +2461,129 @@ private fun GaplinDrawerContent(
                     )
                 }
             }
-            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
-            DrawerSectionLabel("Navegar")
+            // Cartão do usuário: avatar em gradiente aurora, saudação e seta para o Perfil.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF101A33))
+                    .border(1.dp, Color(0xFF22345C), RoundedCornerShape(18.dp))
+                    .clickable { onNavigate(AppTab.PROFILE, null) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(46.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(GaplinGradients.Aurora)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Person, "Perfil", tint = Color.White, modifier = Modifier.size(28.dp))
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Olá, Usuário!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("Seja bem-vindo(a)", color = TextMuted, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.ChevronRight, "Abrir perfil", tint = TextMuted, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(6.dp))
             DrawerItem("Início", Icons.Default.Home, activeTab == AppTab.HOME) { onNavigate(AppTab.HOME, null) }
-            DrawerItem("Explorar", Icons.Default.Explore, activeTab == AppTab.EXPLORE) { onNavigate(AppTab.EXPLORE, null) }
-            DrawerItem("Playlists", Icons.Default.QueueMusic, activeTab == AppTab.MUSIC && musicSection == "Playlists") { onNavigate(AppTab.MUSIC, "Playlists") }
-            DrawerItem("Favoritos", Icons.Default.Favorite, activeTab == AppTab.FAVORITES) { onNavigate(AppTab.FAVORITES, null) }
+            DrawerItem("Explorar", Icons.Default.Search, activeTab == AppTab.EXPLORE) { onNavigate(AppTab.EXPLORE, null) }
+            DrawerItem("Playlists", Icons.Default.MusicNote, activeTab == AppTab.MUSIC && musicSection == "Playlists") { onNavigate(AppTab.MUSIC, "Playlists") }
+            DrawerItem("Favoritos", Icons.Default.Star, activeTab == AppTab.FAVORITES) { onNavigate(AppTab.FAVORITES, null) }
             DrawerItem("Histórico", Icons.Default.History, activeTab == AppTab.MUSIC && musicSection == "Recentemente adicionadas") { onNavigate(AppTab.MUSIC, "Recentemente adicionadas") }
             DrawerItem("Downloads", Icons.Default.Download, activeTab == AppTab.DOWNLOADS) { onNavigate(AppTab.DOWNLOADS, null) }
             DrawerItem("Minha Biblioteca", Icons.Default.LibraryMusic, activeTab == AppTab.MUSIC && musicSection == "Músicas") { onNavigate(AppTab.MUSIC, "Músicas") }
-            DrawerItem("Rádio Online", Icons.Default.Radio, activeTab == AppTab.RADIO) { onNavigate(AppTab.RADIO, null) }
+            DrawerItem("Rádio Online", Icons.Default.Equalizer, activeTab == AppTab.RADIO) { onNavigate(AppTab.RADIO, null) }
             DrawerItem("Canais de TV", Icons.Default.LiveTv, activeTab == AppTab.TV) { onNavigate(AppTab.TV, null) }
-            DrawerItem("Vídeos", Icons.Default.VideoLibrary, activeTab == AppTab.VIDEOS) { onNavigate(AppTab.VIDEOS, null) }
-            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
-            DrawerSectionLabel("Gaplin")
-            DrawerItem("Seja Premium", Icons.Default.Diamond, activeTab == AppTab.PREMIUM) { onNavigate(AppTab.PREMIUM, null) }
-            DrawerItem("Convidar Amigos", Icons.Default.GroupAdd, activeTab == AppTab.INVITE) { onNavigate(AppTab.INVITE, null) }
-            DrawerItem("Cupons e Ofertas", Icons.Default.CardGiftcard, activeTab == AppTab.COUPONS) { onNavigate(AppTab.COUPONS, null) }
-            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
-            DrawerSectionLabel("Aplicativo")
+            DrawerItem("Vídeos", Icons.Default.OndemandVideo, activeTab == AppTab.VIDEOS) { onNavigate(AppTab.VIDEOS, null) }
+            DrawerItem("Seja Premium", CrownIcon, activeTab == AppTab.PREMIUM, badge = "VIP") { onNavigate(AppTab.PREMIUM, null) }
+            DrawerItem("Convidar Amigos", Icons.Default.CardGiftcard, activeTab == AppTab.INVITE) { onNavigate(AppTab.INVITE, null) }
+            DrawerItem("Cupons e Ofertas", Icons.Default.LocalOffer, activeTab == AppTab.COUPONS) { onNavigate(AppTab.COUPONS, null) }
             DrawerItem("Configurações", Icons.Default.Settings, activeTab == AppTab.SETTINGS) { onNavigate(AppTab.SETTINGS, null) }
             DrawerItem("Ajuda e Suporte", Icons.Default.HelpOutline, activeTab == AppTab.HELP) { onNavigate(AppTab.HELP, null) }
             DrawerItem("Sobre o App", Icons.Default.Info, activeTab == AppTab.ABOUT) { onNavigate(AppTab.ABOUT, null) }
+            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
             DrawerItem("Sair", Icons.Default.Logout, false, onClick = onExit)
+            // Cartão Premium dourado no rodapé do drawer.
+            Spacer(Modifier.height(18.dp))
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF3A2B0A), Color(0xFF241A05))))
+                    .border(1.dp, Color(0xFF8A6D1B), RoundedCornerShape(20.dp))
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(CrownIcon, "Premium", tint = Color(0xFFFFC531), modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Seja Premium", color = Color(0xFFFFC531), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text(
+                            "Desfrute de uma experiência sem anúncios!",
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(Color(0xFFFFC531))
+                        .clickable { onNavigate(AppTab.PREMIUM, null) }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Saiba Mais", color = Color(0xFF1A1405), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF1A1405), modifier = Modifier.size(16.dp))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-@Composable
-private fun DrawerSectionLabel(title: String) {
-    Text(
-        title.uppercase(),
-        color = TextMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.4.sp,
-        modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp)
-    )
-}
-
+/** Item do drawer: ativo vira pílula larga em gradiente roxo/violeta com texto
+ *  e ícone brancos; inativo é texto cinza-claro sem fundo. `badge` é o selo
+ *  (ex.: "VIP") à direita do texto. */
 @Composable
 private fun DrawerItem(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
+    badge: String? = null,
     onClick: () -> Unit
 ) {
-    NavigationDrawerItem(
-        label = { Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium) },
-        icon = { Icon(icon, label, modifier = Modifier.size(22.dp)) },
-        selected = selected,
-        onClick = onClick,
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-        colors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = Violet.copy(alpha = .18f),
-            unselectedContainerColor = Color.Transparent,
-            selectedIconColor = Color.White,
-            selectedTextColor = Color.White,
-            unselectedIconColor = TextMuted,
-            unselectedTextColor = GaplinPalette.TextPrimary
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .then(
+                if (selected) Modifier.background(
+                    Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFFA855F7)))
+                ) else Modifier
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, label, tint = if (selected) Color.White else Color(0xFFC7CFE0), modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(
+            label,
+            color = if (selected) Color.White else Color(0xFFC7CFE0),
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.weight(1f)
         )
-    )
+        if (badge != null) {
+            Box(
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(Color(0xFF7C3AED))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(badge, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }
 
 /** Tela simples "em breve": explica que o recurso está chegando, sem fingir função. */
@@ -3372,32 +3478,65 @@ private fun MiniPlayer(
                 .clickable(onClick = onOpen).padding(horizontal = 11.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TrackArtwork(track, Modifier.size(43.dp).clip(GaplinCorners.Small))
+            TrackArtwork(track, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (playing) stringResource(R.string.miniplayer_playing) else stringResource(R.string.miniplayer_paused), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = .65.sp)
-                    if (playing) {
-                        Spacer(Modifier.width(5.dp))
-                        Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(GaplinPalette.Positive))
-                    }
-                }
-                Text(track.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                Text(track.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            EqualizerBars(playing = playing, modifier = Modifier.padding(end = 4.dp))
             IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, "Faixa anterior", tint = Color.White) }
-            IconButton(onClick = onToggle) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausar" else "Reproduzir", tint = VioletSoft) }
+            Box(
+                Modifier.size(48.dp).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(GaplinPalette.AuroraCyan, GaplinPalette.AuroraViolet)))
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pausar" else "Reproduzir", tint = Color.White, modifier = Modifier.size(24.dp))
+            }
             IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, "Próxima faixa", tint = Color.White) }
         }
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp).clip(RoundedCornerShape(50)),
-            color = GaplinPalette.AuroraViolet,
-            trackColor = SurfaceRaised
-        )
+        Box(
+            Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp)
+                .clip(RoundedCornerShape(50)).background(SurfaceRaised)
+        ) {
+            Box(
+                Modifier.fillMaxWidth(progress).fillMaxHeight()
+                    .background(Brush.horizontalGradient(GaplinGradients.Aurora))
+            )
+        }
     }
 }
 
+
+/** Equalizador animado do mini player: 4 barras roxas que pulsam enquanto toca. */
+@Composable
+private fun EqualizerBars(playing: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "equalizer")
+    Row(
+        modifier.height(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        listOf(0.95f, 0.55f, 0.8f, 0.4f).forEachIndexed { index, target ->
+            val animated by transition.animateFloat(
+                initialValue = 0.25f,
+                targetValue = target,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(420 + index * 130, easing = FastOutSlowEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "eq$index"
+            )
+            Box(
+                Modifier.width(3.dp)
+                    .height(18.dp * if (playing) animated else 0.3f)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(GaplinPalette.AuroraViolet)
+            )
+        }
+    }
+}
 
 private object TrackArtworkCache {
     private val cache = android.util.LruCache<String, ImageBitmap>(64)
