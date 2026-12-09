@@ -1,6 +1,7 @@
 package com.gaplin.music
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.SolidColor
 
 import androidx.compose.animation.AnimatedContent
@@ -126,26 +127,26 @@ private val TextMuted = GaplinPalette.TextSecondary
  *  "Seja Premium" do drawer e no cartão Premium dourado. */
 private val CrownIcon: ImageVector by lazy {
     ImageVector.Builder("Crown", 24.dp, 24.dp, 24f, 24f)
-        .path(fill = SolidColor(Color.Black)) {
-            // Mesmo desenho do pathData anterior
-            // ("M3 16V8l4.5 3L12 4l4.5 7L21 8v8H3zm1 2h16v2H4v-2z"),
-            // reescrito com coordenadas absolutas.
-            moveTo(3f, 16f)
-            verticalLineTo(8f)
-            lineTo(7.5f, 11f)
-            lineTo(12f, 4f)
-            lineTo(16.5f, 11f)
-            lineTo(21f, 8f)
-            verticalLineTo(16f)
-            horizontalLineTo(3f)
-            close()
-            moveTo(4f, 18f)
-            horizontalLineTo(20f)
-            verticalLineTo(20f)
-            horizontalLineTo(4f)
-            verticalLineTo(18f)
-            close()
-        }
+        .addPath(
+            pathData = listOf(
+                PathNode.MoveTo(3f, 16f),
+                PathNode.VerticalLineTo(8f),
+                PathNode.LineTo(7.5f, 11f),
+                PathNode.LineTo(12f, 4f),
+                PathNode.LineTo(16.5f, 11f),
+                PathNode.LineTo(21f, 8f),
+                PathNode.VerticalLineTo(16f),
+                PathNode.HorizontalLineTo(3f),
+                PathNode.Close,
+                PathNode.MoveTo(4f, 18f),
+                PathNode.HorizontalLineTo(20f),
+                PathNode.VerticalLineTo(20f),
+                PathNode.HorizontalLineTo(4f),
+                PathNode.VerticalLineTo(18f),
+                PathNode.Close
+            ),
+            fill = SolidColor(Color.Black)
+        )
         .build()
 }
 
