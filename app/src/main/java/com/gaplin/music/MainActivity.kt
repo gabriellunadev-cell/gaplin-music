@@ -198,8 +198,30 @@ class MainActivity : ComponentActivity() {
             var radioSource by remember { mutableStateOf(RadioSource.CURATED) }
             var radioLoaded by remember { mutableStateOf(false) }
             var currentRadioStation by remember { mutableStateOf<RadioStation?>(null) }
+            // Canais de TV com Xtream Codes (1.4.45, bloco 4): credenciais em
+            // DataStore (ver LibraryViewModel), categorias e canais do painel.
+            var tvServerInput by remember { mutableStateOf("") }
+            var tvUserInput by remember { mutableStateOf("") }
+            var tvPasswordInput by remember { mutableStateOf("") }
+            var tvConnected by remember { mutableStateOf(false) }
+            var tvConnecting by remember { mutableStateOf(false) }
+            var tvLoading by remember { mutableStateOf(false) }
+            var tvError by remember { mutableStateOf<String?>(null) }
+            var tvAccountStatus by remember { mutableStateOf<String?>(null) }
+            var tvMode by remember { mutableStateOf(TvMode.LIVE) }
+            var tvQuery by remember { mutableStateOf("") }
+            var tvLiveCategories by remember { mutableStateOf<List<XtreamCategory>>(emptyList()) }
+            var tvSelectedLiveCategory by remember { mutableStateOf<String?>(null) }
+            var tvLiveStreams by remember { mutableStateOf<List<XtreamLiveStream>>(emptyList()) }
+            var tvVodCategories by remember { mutableStateOf<List<XtreamCategory>>(emptyList()) }
+            var tvSelectedVodCategory by remember { mutableStateOf<String?>(null) }
+            var tvVodStreams by remember { mutableStateOf<List<XtreamVodStream>>(emptyList()) }
+            var tvCurrentLiveStreamId by remember { mutableStateOf<Int?>(null) }
+            var tvCurrentVodStreamId by remember { mutableStateOf<Int?>(null) }
+            var tvNowPlayingEpg by remember { mutableStateOf<String?>(null) }
             val favoriteUris by libraryViewModel.favoriteUris.collectAsState()
             val radioFavorites by libraryViewModel.radioFavorites.collectAsState()
+            val xtreamCredentials by libraryViewModel.xtreamCredentials.collectAsState()
             val playCounts by libraryViewModel.playCounts.collectAsState()
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
             var currentVideo by remember { mutableStateOf<VideoEntry?>(null) }
@@ -481,6 +503,172 @@ class MainActivity : ComponentActivity() {
                 radioLoaded = true
             }
 
+            // Canais de TV com Xtream Codes (1.4.45, bloco 4): autentica no
+            // painel do usuário, guarda as credenciais em DataStore e carrega
+            // categorias e canais ao vivo + VOD. Sem credenciais, nada disso
+            // roda — a tela mostra o formulário de conexão.
+            suspend fun connectXtreamWith(credentials: XtreamCredentials) {
+                tvConnecting = true
+                tvError = null
+                when (val auth = XtreamCodesRepository.authenticate(credentials)) {
+                    is XtreamResult.Failure -> {
+                        tvError = auth.message
+                        tvConnecting = false
+                        return
+                    }
+                    is XtreamResult.Success -> {
+                        tvAccountStatus = auth.data.statusLabel
+                    }
+                }
+                libraryViewModel.saveXtreamCredentials(credentials)
+                tvConnected = true
+                tvConnecting = false
+                loadXtreamCatalog(credentials)
+            }
+
+            fun connectXtream() {
+                val credentials = XtreamCredentials(
+                    server = tvServerInput,
+                    username = tvUserInput,
+                    password = tvPasswordInput
+                )
+                if (credentials.server.isBlank() || credentials.username.isBlank() ||
+                    credentials.password.isBlank()
+                ) {
+                    tvError = "Preencha o endereço do servidor, o usuário e a senha."
+                    return
+                }
+                scope.launch { connectXtreamWith(credentials) }
+            }
+
+            fun disconnectXtream() {
+                libraryViewModel.clearXtreamCredentials()
+                tvConnected = false
+                tvAccountStatus = null
+                tvError = null
+                tvLiveCategories = emptyList()
+                tvLiveStreams = emptyList()
+                tvVodCategories = emptyList()
+                tvVodStreams = emptyList()
+                tvSelectedLiveCategory = null
+                tvSelectedVodCategory = null
+                tvServerInput = ""
+                tvUserInput = ""
+                tvPasswordInput = ""
+                tvNowPlayingEpg = null
+                tvCurrentLiveStreamId = null
+                tvCurrentVodStreamId = null
+            }
+
+            suspend fun loadXtreamCatalog(credentials: XtreamCredentials) {
+                tvLoading = true
+                when (val result = XtreamCodesRepository.getLiveCategories(credentials)) {
+                    is XtreamResult.Success -> tvLiveCategories = result.data
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+                when (val result = XtreamCodesRepository.getVodCategories(credentials)) {
+                    is XtreamResult.Success -> tvVodCategories = result.data
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+                loadXtreamLiveStreams(credentials, null)
+                loadXtreamVodStreams(credentials, null)
+                tvLoading = false
+            }
+
+            suspend fun loadXtreamLiveStreams(credentials: XtreamCredentials, categoryId: String?) {
+                tvSelectedLiveCategory = categoryId
+                when (val result = XtreamCodesRepository.getLiveStreams(credentials, categoryId)) {
+                    is XtreamResult.Success -> {
+                        tvLiveStreams = result.data
+                        tvError = null
+                    }
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+            }
+
+            suspend fun loadXtreamVodStreams(credentials: XtreamCredentials, categoryId: String?) {
+                tvSelectedVodCategory = categoryId
+                when (val result = XtreamCodesRepository.getVodStreams(credentials, categoryId)) {
+                    is XtreamResult.Success -> {
+                        tvVodStreams = result.data
+                        tvError = null
+                    }
+                    is XtreamResult.Failure -> tvError = result.message
+                }
+            }
+
+            // Toca o canal no player de vídeo existente: o stream Xtream é um
+            // .ts ao vivo (MPEG-TS) e o VOD é o arquivo do painel; o ExoPlayer
+            // resolve o resto. Tocar no que já está tocando pausa/retoma.
+            fun playXtreamLive(stream: XtreamLiveStream) {
+                val credentials = xtreamCredentials ?: return
+                val url = XtreamCodesRepository.liveStreamUrl(credentials, stream.streamId)
+                if (tvCurrentLiveStreamId == stream.streamId &&
+                    currentVideo?.uri.toString() == url
+                ) {
+                    if (player.isPlaying) player.pause() else player.play()
+                    return
+                }
+                if (!playerReady) {
+                    playbackError = "O mecanismo de reprodução ainda está iniciando."
+                    return
+                }
+                tvCurrentLiveStreamId = stream.streamId
+                tvCurrentVodStreamId = null
+                tvNowPlayingEpg = null
+                playVideo(
+                    VideoEntry(
+                        title = stream.name,
+                        uri = Uri.parse(url),
+                        folderPath = "Canais de TV",
+                        folderName = "Canais de TV",
+                        durationMs = 0L,
+                        sizeBytes = 0L,
+                        season = null,
+                        episode = null,
+                        mimeType = "video/mp2t"
+                    )
+                )
+                scope.launch {
+                    val epg = XtreamCodesRepository.getShortEpg(credentials, stream.streamId)
+                    val now = System.currentTimeMillis() / 1000L
+                    tvNowPlayingEpg = epg.firstOrNull {
+                        it.startEpoch in 1..now && now < it.stopEpoch
+                    }?.title ?: epg.firstOrNull()?.title
+                }
+            }
+
+            fun playXtreamVod(stream: XtreamVodStream) {
+                val credentials = xtreamCredentials ?: return
+                val url = XtreamCodesRepository.vodStreamUrl(credentials, stream)
+                if (tvCurrentVodStreamId == stream.streamId &&
+                    currentVideo?.uri.toString() == url
+                ) {
+                    if (player.isPlaying) player.pause() else player.play()
+                    return
+                }
+                if (!playerReady) {
+                    playbackError = "O mecanismo de reprodução ainda está iniciando."
+                    return
+                }
+                tvCurrentVodStreamId = stream.streamId
+                tvCurrentLiveStreamId = null
+                tvNowPlayingEpg = null
+                playVideo(
+                    VideoEntry(
+                        title = stream.name,
+                        uri = Uri.parse(url),
+                        folderPath = "Canais de TV",
+                        folderName = "Canais de TV",
+                        durationMs = 0L,
+                        sizeBytes = 0L,
+                        season = null,
+                        episode = null,
+                        mimeType = XtreamCodesRepository.vodMimeType(stream)
+                    )
+                )
+            }
+
             // Navegação do drawer / telas novas (bloco 1, 1.4.45): troca a aba,
             // opcionalmente abre uma seção da aba Música e limpa detalhes abertos.
             fun openTab(tab: AppTab, section: String? = null) {
@@ -611,6 +799,17 @@ class MainActivity : ComponentActivity() {
                 radioSource = result.source
                 radioError = result.errorMessage
                 radioLoading = false
+            }
+
+            // Canais de TV (1.4.45, bloco 4): com credenciais guardadas, conecta
+            // sozinho ao abrir a aba; sem credenciais, a tela mostra o formulário.
+            LaunchedEffect(activeTab, xtreamCredentials) {
+                if (activeTab != AppTab.TV) return@LaunchedEffect
+                val saved = xtreamCredentials ?: return@LaunchedEffect
+                if (tvServerInput.isBlank()) tvServerInput = saved.server
+                if (tvUserInput.isBlank()) tvUserInput = saved.username
+                if (tvPasswordInput.isBlank()) tvPasswordInput = saved.password
+                if (!tvConnected && !tvConnecting) connectXtreamWith(saved)
             }
 
             MaterialTheme(
@@ -1268,8 +1467,7 @@ class MainActivity : ComponentActivity() {
                                 onDownloads = { openTab(AppTab.DOWNLOADS) }
                             )
                             // Rádio Online (1.4.45, bloco 3): tela real com busca,
-                            // top Brasil e favoritas. TV continua placeholder até
-                            // o bloco próprio.
+                            // top Brasil e favoritas.
                             AppTab.RADIO -> RadioScreen(
                                 query = radioQuery,
                                 onQueryChange = { radioQuery = it },
@@ -1287,10 +1485,55 @@ class MainActivity : ComponentActivity() {
                                 onRetry = { scope.launch { loadRadioTop() } },
                                 onBack = { activeTab = AppTab.HOME }
                             )
-                            AppTab.TV -> SoonScreen(
-                                title = "Canais de TV",
-                                message = "Os canais de TV estão chegando ao Gaplin. Em breve você vai assistir aos seus canais favoritos direto do app.",
-                                icon = Icons.Default.LiveTv,
+                            // Canais de TV com Xtream Codes (1.4.45, bloco 4):
+                            // formulário de conexão + canais ao vivo e VOD do
+                            // painel do usuário, no player de vídeo existente.
+                            AppTab.TV -> TvScreen(
+                                connected = tvConnected,
+                                serverInput = tvServerInput,
+                                onServerInputChange = { tvServerInput = it },
+                                usernameInput = tvUserInput,
+                                onUsernameInputChange = { tvUserInput = it },
+                                passwordInput = tvPasswordInput,
+                                onPasswordInputChange = { tvPasswordInput = it },
+                                savedHostLabel = xtreamCredentials?.hostLabel.orEmpty(),
+                                isConnecting = tvConnecting,
+                                isLoading = tvLoading,
+                                errorMessage = tvError,
+                                accountStatus = tvAccountStatus,
+                                mode = tvMode,
+                                onModeChange = { tvMode = it },
+                                liveCategories = tvLiveCategories,
+                                selectedLiveCategoryId = tvSelectedLiveCategory,
+                                liveStreams = tvLiveStreams,
+                                vodCategories = tvVodCategories,
+                                selectedVodCategoryId = tvSelectedVodCategory,
+                                vodStreams = tvVodStreams,
+                                query = tvQuery,
+                                onQueryChange = { tvQuery = it },
+                                currentLiveStreamId = tvCurrentLiveStreamId,
+                                currentVodStreamId = tvCurrentVodStreamId,
+                                playing = playing,
+                                nowPlayingEpg = tvNowPlayingEpg,
+                                onConnect = { connectXtream() },
+                                onDisconnect = { disconnectXtream() },
+                                onSelectLiveCategory = { categoryId ->
+                                    scope.launch {
+                                        xtreamCredentials?.let { loadXtreamLiveStreams(it, categoryId) }
+                                    }
+                                },
+                                onSelectVodCategory = { categoryId ->
+                                    scope.launch {
+                                        xtreamCredentials?.let { loadXtreamVodStreams(it, categoryId) }
+                                    }
+                                },
+                                onPlayLive = ::playXtreamLive,
+                                onPlayVod = ::playXtreamVod,
+                                onRetry = {
+                                    scope.launch {
+                                        xtreamCredentials?.let { loadXtreamCatalog(it) }
+                                    }
+                                },
                                 onBack = { activeTab = AppTab.HOME }
                             )
                             AppTab.SETTINGS -> SoonScreen(
