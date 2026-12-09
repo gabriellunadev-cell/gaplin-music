@@ -616,9 +616,9 @@ private fun TvModeChip(
     Box(
         modifier
             .clip(GaplinCorners.Control)
-            .background(
-                if (selected) Brush.linearGradient(GaplinGradients.Aurora)
-                else GaplinPalette.Surface
+            .then(
+                if (selected) Modifier.background(Brush.linearGradient(GaplinGradients.Aurora))
+                else Modifier.background(GaplinPalette.Surface)
             )
             .border(
                 1.dp,
