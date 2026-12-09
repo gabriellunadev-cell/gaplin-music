@@ -42,6 +42,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val playCounts: StateFlow<Map<String, Int>> = preferences.playCounts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    /** Rádios favoritas (1.4.45, bloco 3), persistidas em DataStore. */
+    val radioFavorites: StateFlow<List<RadioStation>> = preferences.radioFavorites
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     init {
         viewModelScope.launch(Dispatchers.IO) {
             migrateLegacyIfNeeded()
@@ -57,6 +61,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 database.favoriteDao().insert(FavoriteEntity(uri))
             }
             refreshFavorites()
+        }
+    }
+
+    /** Liga/desliga o favorito de uma estação (chave: URL do stream). */
+    fun toggleRadioFavorite(station: RadioStation) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val current = radioFavorites.value
+            val updated = if (current.any { it.streamUrl == station.streamUrl }) {
+                current.filterNot { it.streamUrl == station.streamUrl }
+            } else {
+                current + station
+            }
+            preferences.saveRadioFavorites(updated)
         }
     }
 
