@@ -1,3 +1,4 @@
+FILE-SHA: e0e882f41c08054f2cf8f91b2f0a977020dcf790
 package com.gaplin.music
 
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -22,6 +23,9 @@ import android.media.audiofx.Visualizer
 import android.os.Handler
 import android.os.Looper
 import android.content.pm.PackageManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -33,6 +37,7 @@ import android.util.Size
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
@@ -212,6 +217,13 @@ class MainActivity : ComponentActivity() {
             var showCreatePlaylist by remember { mutableStateOf(false) }
             var newPlaylistName by remember { mutableStateOf("") }
             var showPlaylistPicker by remember { mutableStateOf(false) }
+            // Playlists compartilháveis (1.4.45, bloco 2): exportar/importar via JSON.
+            var shareTargetPlaylist by remember { mutableStateOf<SharedPlaylist?>(null) }
+            var showImportPlaylist by remember { mutableStateOf(false) }
+            var importPastedText by remember { mutableStateOf("") }
+            var importError by remember { mutableStateOf<String?>(null) }
+            var importReport by remember { mutableStateOf<SharedPlaylistImportReport?>(null) }
+            var importedPlaylistId by remember { mutableStateOf<String?>(null) }
             var trackToAdd by remember { mutableStateOf<AudioTrack?>(null) }
             var playbackQueue by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
             var previousVideoOrientation by remember { mutableStateOf(requestedOrientation) }
@@ -221,6 +233,22 @@ class MainActivity : ComponentActivity() {
             var scanError by remember { mutableStateOf<String?>(null) }
             var scanInProgress by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
+            val shareContext = LocalContext.current
+            // Importar playlist de arquivo JSON: o conteúdo vai para o campo do
+            // diálogo de importação, onde o usuário confere e confirma.
+            val sharedPlaylistFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                scope.launch(Dispatchers.IO) {
+                    val text = runCatching {
+                        shareContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    }.getOrNull().orEmpty()
+                    withContext(Dispatchers.Main) {
+                        importPastedText = text
+                        importError = if (text.isBlank()) "Não foi possível ler este arquivo." else null
+                        showImportPlaylist = true
+                    }
+                }
+            }
             val snackbarHostState = remember { SnackbarHostState() }
 
             // Voltar do sistema sobe um nível em vez de sair do app: pasta ->
@@ -360,7 +388,19 @@ class MainActivity : ComponentActivity() {
                 val newPlaylist = LocalPlaylist(
                     id = java.util.UUID.randomUUID().toString(),
                     name = cleanName,
-                    trackUris = initialTrack?.let { listOf(it.uri.toString()) } ?: emptyList()
+                    trackUris = initialTrack?.let { listOf(it.uri.toString()) } ?: emptyList(),
+                    tracks = initialTrack?.let {
+                        listOf(
+                            PlaylistTrack(
+                                uri = it.uri.toString(),
+                                title = it.title,
+                                artist = it.artist,
+                                type = SharedMediaType.AUDIO,
+                                coverUrl = it.artworkUri?.toString() ?: "",
+                                durationMs = it.durationMs
+                            )
+                        )
+                    } ?: emptyList()
                 )
                 persistPlaylists(playlists + newPlaylist)
                 selectedPlaylistId = newPlaylist.id
@@ -371,10 +411,46 @@ class MainActivity : ComponentActivity() {
             fun addTrackToPlaylist(playlistId: String, track: AudioTrack) {
                 val updated = playlists.map { playlist ->
                     if (playlist.id == playlistId && track.uri.toString() !in playlist.trackUris) {
-                        playlist.copy(trackUris = playlist.trackUris + track.uri.toString())
+                        playlist.copy(
+                            trackUris = playlist.trackUris + track.uri.toString(),
+                            tracks = playlist.tracks + PlaylistTrack(
+                                uri = track.uri.toString(),
+                                title = track.title,
+                                artist = track.artist,
+                                type = SharedMediaType.AUDIO,
+                                coverUrl = track.artworkUri?.toString() ?: "",
+                                durationMs = track.durationMs
+                            )
+                        )
                     } else playlist
                 }
                 persistPlaylists(updated)
+            }
+
+            // Playlists compartilháveis (1.4.45, bloco 2): monta o JSON da playlist
+            // local (metadados guardados + catálogo) e importa uma playlist
+            // compartilhada (cria a playlist local e enfileira os downloads
+            // dos itens com link válido, via o downloader existente).
+            fun buildSharedPlaylist(playlist: LocalPlaylist): SharedPlaylist =
+                playlist.toSharedPlaylist(catalog.audio)
+
+            fun handleSharedPlaylistImport(rawText: String) {
+                val parsed = SharedPlaylist.parseShareInput(rawText)
+                if (parsed.isFailure) {
+                    importError = parsed.exceptionOrNull()?.message
+                        ?: "Não foi possível ler esta playlist."
+                    return
+                }
+                val shared = parsed.getOrThrow()
+                importError = null
+                scope.launch {
+                    val created = libraryViewModel.importSharedPlaylist(shared)
+                    val report = enqueueSharedPlaylistItems(shareContext, shared)
+                    importedPlaylistId = created.id
+                    importReport = report
+                    showImportPlaylist = false
+                    importPastedText = ""
+                }
             }
 
             fun toggleFavorite(track: AudioTrack) {
@@ -902,11 +978,36 @@ class MainActivity : ComponentActivity() {
                                                     Text(selectedPlaylist.name, color = Color.White, fontWeight = FontWeight.Bold)
                                                     Text("${tracks.size} faixas", color = TextMuted, fontSize = 11.sp)
                                                 }
+                                                IconButton(onClick = { shareTargetPlaylist = buildSharedPlaylist(selectedPlaylist) }) {
+                                                    Icon(Icons.Default.Share, stringResource(R.string.share_playlist), tint = Cyan)
+                                                }
                                             }
                                             AudioList(tracks, currentAudio, favoriteUris, { playAudio(it, tracks) }, ::toggleFavorite, selectedUris = selectedContentUris, onToggleSelection = ::toggleContentSelection)
+                                            val pendingTracks = remember(selectedPlaylist) {
+                                                selectedPlaylist.tracks.filter { it.uri.isBlank() }
+                                            }
+                                            if (pendingTracks.isNotEmpty()) {
+                                                Text(stringResource(R.string.share_pending_title), color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                                                pendingTracks.forEach { pending ->
+                                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(Icons.Default.Download, stringResource(R.string.share_pending_title), tint = TextMuted)
+                                                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                                            Text(pending.title.ifBlank { "Sem título" }, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                            Text(
+                                                                if (pending.downloadUrl.isBlank()) "${pending.artist} • ${getString(R.string.share_pending_no_link)}" else "${pending.artist} • ${getString(R.string.share_pending_queued)}",
+                                                                color = TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         } else {
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(stringResource(R.string.playlists_title), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                OutlinedButton(onClick = { importPastedText = ""; importError = null; showImportPlaylist = true }) {
+                                                    Icon(Icons.Default.Download, stringResource(R.string.share_import_playlist))
+                                                    Text(stringResource(R.string.share_import_playlist))
+                                                }
                                                 FilledTonalButton(onClick = { newPlaylistName = ""; trackToAdd = null; showCreatePlaylist = true }) {
                                                     Icon(Icons.Default.Add, "Adicionar")
                                                     Text(stringResource(R.string.dialog_create))
@@ -1402,6 +1503,58 @@ class MainActivity : ComponentActivity() {
                                 dismissButton = {
                                     TextButton(onClick = { showCreatePlaylist = false; trackToAdd = null }) { Text(stringResource(R.string.dialog_cancel)) }
                                 }
+                            )
+                        }
+
+                        if (shareTargetPlaylist != null) {
+                            SharePlaylistDialog(
+                                shared = shareTargetPlaylist!!,
+                                onShare = {
+                                    shareTargetPlaylist?.let { sharePlaylistIntent(shareContext, it) }
+                                },
+                                onCopyCode = {
+                                    shareTargetPlaylist?.let {
+                                        copyToClipboard(shareContext, "Código da playlist", it.toShareCode())
+                                        scope.launch { snackbarHostState.showSnackbar("Código copiado.") }
+                                    }
+                                },
+                                onCopyJson = {
+                                    shareTargetPlaylist?.let {
+                                        copyToClipboard(shareContext, "JSON da playlist", it.toJsonString())
+                                        scope.launch { snackbarHostState.showSnackbar("JSON copiado.") }
+                                    }
+                                },
+                                onDismiss = { shareTargetPlaylist = null }
+                            )
+                        }
+
+                        if (showImportPlaylist) {
+                            ImportPlaylistDialog(
+                                text = importPastedText,
+                                onTextChange = { importPastedText = it },
+                                error = importError,
+                                onPaste = {
+                                    val clipboard = shareContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    val pasted = clipboard?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                    if (pasted.isNotBlank()) { importPastedText = pasted; importError = null }
+                                },
+                                onPickFile = { sharedPlaylistFilePicker.launch("application/json") },
+                                onImport = { handleSharedPlaylistImport(importPastedText) },
+                                onDismiss = { showImportPlaylist = false; importError = null }
+                            )
+                        }
+
+                        if (importReport != null) {
+                            ImportResultDialog(
+                                report = importReport!!,
+                                onOpenDownloads = { importReport = null; openTab(AppTab.DOWNLOADS) },
+                                onOpenPlaylist = {
+                                    importReport = null
+                                    importedPlaylistId?.let { selectedPlaylistId = it }
+                                    activeTab = AppTab.MUSIC
+                                    musicSection = "Playlists"
+                                },
+                                onDismiss = { importReport = null }
                             )
                         }
 
@@ -3753,3 +3906,4 @@ private fun formatDuration(ms: Long): String {
     val totalSeconds = (ms / 1000).coerceAtLeast(0)
     return String.format(Locale.getDefault(), "%d:%02d", totalSeconds / 60, totalSeconds % 60)
 }
+

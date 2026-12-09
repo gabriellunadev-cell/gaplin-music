@@ -156,4 +156,29 @@
     <string name="fm_cancel">Cancelar</string>
     <string name="fm_title">Gerenciador de arquivos</string>
     <string name="fm_understood">Entendi</string>
+
+    <!-- Playlists compartilháveis (1.4.45, bloco 2) -->
+    <string name="share_playlist">Compartilhar playlist</string>
+    <string name="share_import_playlist">Importar playlist</string>
+    <string name="share_dialog_title">Compartilhar playlist</string>
+    <string name="share_dialog_sub">Quem receber o código ou o link importa a playlist e baixa as músicas com link.</string>
+    <string name="share_dialog_code_label">Código da playlist</string>
+    <string name="share_dialog_share">Compartilhar link</string>
+    <string name="share_dialog_copy_code">Copiar código</string>
+    <string name="share_dialog_copy_json">Copiar JSON</string>
+    <string name="share_import_title">Importar playlist</string>
+    <string name="share_import_hint">Cole o código, o link ou o JSON da playlist</string>
+    <string name="share_import_paste">Colar</string>
+    <string name="share_import_file">Abrir arquivo JSON</string>
+    <string name="share_import_button">Importar</string>
+    <string name="share_import_result_title">Playlist importada</string>
+    <string name="share_import_result_queued">%1$d na fila de downloads</string>
+    <string name="share_import_result_failed">%1$d sem link para baixar</string>
+    <string name="share_import_result_none_failed">Todos os itens com link entraram na fila.</string>
+    <string name="share_import_open_downloads">Ver Downloads</string>
+    <string name="share_import_open_playlist">Abrir playlist</string>
+    <string name="share_pending_title">A baixar desta playlist</string>
+    <string name="share_pending_no_link">sem link para baixar</string>
+    <string name="share_pending_queued">na fila de downloads</string>
 </resources>
+
