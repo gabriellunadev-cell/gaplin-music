@@ -53,6 +53,8 @@
     <string name="more_folders_sub">Áudio e vídeo organizados por diretório</string>
     <string name="more_favorites">Favoritos</string>
     <string name="more_favorites_sub">Suas músicas salvas</string>
+    <string name="more_playlists">Playlists</string>
+    <string name="more_playlists_sub">Suas playlists criadas e encontradas no aparelho</string>
     <string name="more_manager">Gerenciador inteligente</string>
     <string name="more_manager_sub">Selecionar, mover, excluir e encontrar arquivos duplicados</string>
     <string name="more_slogan">Sua mídia. Seu espaço. Sua experiência.</string>

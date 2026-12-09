@@ -904,6 +904,12 @@ class MainActivity : ComponentActivity() {
                                 onHome = { activeTab = AppTab.HOME },
                                 onFolders = { activeTab = AppTab.FILES },
                                 onFavorites = { activeTab = AppTab.FAVORITES },
+                                onPlaylists = {
+                                    activeTab = AppTab.MUSIC
+                                    musicSection = "Playlists"
+                                    selectedPlaylistId = null
+                                    selectedDevicePlaylistId = null
+                                },
                                 onManager = {
                                     startActivity(Intent(this@MainActivity, FileManagerActivity::class.java))
                                 },
@@ -1427,6 +1433,7 @@ private fun MoreScreen(
     onHome: () -> Unit,
     onFolders: () -> Unit,
     onFavorites: () -> Unit,
+    onPlaylists: () -> Unit,
     onManager: () -> Unit,
     onAbout: () -> Unit
 ) {
@@ -1440,6 +1447,7 @@ private fun MoreScreen(
         MoreOptionCard(stringResource(R.string.more_home), stringResource(R.string.more_home_sub), Icons.Default.Home, onHome)
         MoreOptionCard(stringResource(R.string.more_folders), stringResource(R.string.more_folders_sub), Icons.Default.FolderOpen, onFolders)
         MoreOptionCard(stringResource(R.string.more_favorites), stringResource(R.string.more_favorites_sub), Icons.Default.Favorite, onFavorites)
+        MoreOptionCard(stringResource(R.string.more_playlists), stringResource(R.string.more_playlists_sub), Icons.Default.QueueMusic, onPlaylists)
         MoreOptionCard(
             stringResource(R.string.more_manager),
             stringResource(R.string.more_manager_sub),
