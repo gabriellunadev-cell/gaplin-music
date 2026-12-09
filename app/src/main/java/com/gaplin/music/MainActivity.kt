@@ -949,7 +949,7 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxSize().padding(insets)
                             .padding(horizontal = 18.dp)
                     ) {
-                        TopBrand(onMenu = { scope.launch { drawerState.open() } }, onRefresh = { scanLibrary(forceRefresh = true) })
+                        TopBrand(onMenu = { scope.launch { drawerState.open() } }, onSearch = { openTab(AppTab.EXPLORE) }, onSettings = { openTab(AppTab.SETTINGS) })
                         Column(Modifier.weight(1f).fillMaxWidth()) {
                             // Transição de abas com física de mola (item 19): desliza e
                             // desvanece na direção da aba, sem trocar o conteúdo de repente.
@@ -2108,83 +2108,66 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TopBrand(onMenu: () -> Unit, onRefresh: () -> Unit) {
+private fun TopBrand(onMenu: () -> Unit, onSearch: () -> Unit, onSettings: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(SurfaceDark)
-                .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            IconButton(onClick = onMenu) {
-                Icon(
-                    Icons.Default.Menu,
-                    "Abrir menu",
-                    tint = VioletSoft,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
+        IconButton(onClick = onMenu, modifier = Modifier.size(42.dp)) {
+            Icon(
+                Icons.Default.Menu,
+                "Abrir menu",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp)
+            )
         }
-        Spacer(Modifier.width(9.dp))
-        Box(
-            Modifier.size(48.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF111329))
-                .border(1.dp, Color(0xFF51318A), RoundedCornerShape(16.dp)),
-            contentAlignment = Alignment.Center
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_gaplin_logo),
                 contentDescription = "Gaplin Music",
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(40.dp)
             )
-        }
-        Column(
-            Modifier.weight(1f).padding(start = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            Text(
-                "GAPLIN",
-                color = GaplinPalette.PrimarySoft,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 3.2.sp
-            )
-            Text(
-                "MUSIC",
-                color = Color.White,
-                fontSize = 23.sp,
-                lineHeight = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.1.sp
-            )
-            Text(
-                stringResource(R.string.brand_tagline),
-                color = TextMuted,
-                fontSize = 11.sp,
-                letterSpacing = .45.sp
-            )
-        }
-        Box(
-            Modifier.size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(SurfaceDark)
-                .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            IconButton(onClick = onRefresh) {
-                Icon(
-                    Icons.Default.Refresh,
-                    "Atualizar biblioteca",
-                    tint = VioletSoft,
-                    modifier = Modifier.size(21.dp)
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(
+                    "GAPLIN",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.6.sp
+                )
+                GaplinGradientTitle(
+                    "MUSIC",
+                    fontSize = 23.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         }
+        TopCircleButton(onClick = onSearch, icon = Icons.Default.Search, description = "Buscar")
+        Spacer(Modifier.width(8.dp))
+        TopCircleButton(onClick = onSettings, icon = Icons.Default.Settings, description = "Configurações")
+    }
+}
+
+/** Botão circular escuro com borda sutil (referência: lupa e engrenagem do topo). */
+@Composable
+private fun TopCircleButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String
+) {
+    Box(
+        Modifier.size(42.dp).clip(CircleShape)
+            .background(SurfaceDark)
+            .border(1.dp, GaplinPalette.Outline, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, description, tint = Color.White, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -2787,61 +2770,135 @@ private fun HomeScreen(
         catalog.audio.sortedByDescending { it.dateAddedEpochSeconds }.take(6)
     }
     val libraryEmpty = catalog.audio.isEmpty() && catalog.videos.isEmpty()
+    // Carrossel do hero (referência): 2 slides, troca sozinho a cada ~5 s;
+    // as bolinhas abaixo também trocam o slide.
+    var heroPage by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5000)
+            heroPage = (heroPage + 1) % 2
+        }
+    }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(13.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
             Box(
-                Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
-                    .background(GaplinGradients.heroCard())
-                    .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
-                    .padding(18.dp)
+                Modifier.fillMaxWidth().height(244.dp).clip(GaplinCorners.CardLarge)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF0A2A7A), Color(0xFF2A1B8F), Color(0xFF6D28D9))
+                        )
+                    )
+                    .border(1.dp, Color(0xFF3B5B9E), GaplinCorners.CardLarge)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GaplinStatusPill("Biblioteca local", GaplinPalette.Secondary)
-                    GaplinGradientTitle(
-                        stringResource(R.string.home_hero_title),
-                        fontSize = 25.sp,
-                        lineHeight = 30.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.home_hero_subtitle),
-                        color = TextMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Button(
-                            onClick = onExplore,
-                            shape = GaplinCorners.Control,
-                            colors = ButtonDefaults.buttonColors(containerColor = GaplinPalette.PrimaryDeep, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
-                        ) {
-                            Icon(Icons.Default.Search, "Explorar", modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_explore_now), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                // Brilho aurora + silhueta de fones à direita (sem imagem externa).
+                Box(
+                    Modifier.align(Alignment.TopEnd).size(190.dp)
+                        .background(Brush.radialGradient(listOf(GaplinPalette.AuroraCyan.copy(alpha = .38f), Color.Transparent)))
+                )
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(170.dp)
+                        .background(Brush.radialGradient(listOf(GaplinPalette.AuroraPink.copy(alpha = .30f), Color.Transparent)))
+                )
+                Icon(
+                    Icons.Default.Headphones,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = .16f),
+                    modifier = Modifier.align(Alignment.CenterEnd).size(168.dp).padding(end = 6.dp)
+                )
+                AnimatedContent(
+                    targetState = heroPage,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(450)) +
+                            slideInHorizontally(animationSpec = tween(450)) { width -> width / 5 }) togetherWith
+                            (fadeOut(animationSpec = tween(450)) +
+                                slideOutHorizontally(animationSpec = tween(450)) { width -> -width / 5 })
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "heroCarousel"
+                ) { page ->
+                    Column(
+                        Modifier.fillMaxSize().padding(start = 20.dp, end = 88.dp, top = 20.dp, bottom = 34.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.home_hero_line1),
+                            color = Color.White,
+                            fontSize = 27.sp,
+                            lineHeight = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (page == 0) {
+                            Text(
+                                stringResource(R.string.home_hero_slide1_line2),
+                                color = GaplinPalette.AuroraCyan,
+                                fontSize = 27.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                stringResource(R.string.home_hero_slide1_sub),
+                                color = Color(0xFFD7DEEC),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
+                        } else {
+                            GaplinGradientTitle(
+                                stringResource(R.string.home_hero_slide2_line2),
+                                fontSize = 27.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                stringResource(R.string.home_hero_slide2_sub),
+                                color = Color(0xFFD7DEEC),
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
                         }
-                        OutlinedButton(
-                            onClick = onMusic,
-                            shape = GaplinCorners.Control,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, GaplinPalette.Outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 16.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED))))
+                                .clickable(onClick = onExplore)
+                                .padding(horizontal = 16.dp, vertical = 11.dp)
                         ) {
-                            Icon(Icons.Default.MusicNote, "Música", modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_music), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.PlayArrow, "Explorar", tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text(
+                                    stringResource(R.string.home_explore_now),
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                )
+                                Icon(Icons.Default.ChevronRight, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
                         }
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(2) { index ->
+                        Box(
+                            Modifier
+                                .then(if (index == heroPage) Modifier.size(22.dp, 7.dp) else Modifier.size(7.dp))
+                                .clip(RoundedCornerShape(50))
+                                .background(if (index == heroPage) GaplinPalette.AuroraCyan else Color(0xFF5B6B8C))
+                                .clickable { heroPage = index }
+                        )
                     }
                 }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                HomeShortcut("Músicas", Icons.Default.MusicNote, Modifier.weight(1f), onMusic)
-                HomeShortcut("Vídeos", Icons.Default.Movie, Modifier.weight(1f), onVideos)
-                HomeShortcut("Downloads", Icons.Default.Download, Modifier.weight(1f), onDownloads)
-                HomeShortcut("Mais", Icons.Default.MoreHoriz, Modifier.weight(1f), onMore)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HomeShortcut("Músicas", Icons.Default.MusicNote, true, onMusic)
+                HomeShortcut("Vídeos", Icons.Default.Movie, false, onVideos)
+                HomeShortcut("Downloads", Icons.Default.Download, false, onDownloads)
+                HomeShortcut("Mais", Icons.Default.MoreHoriz, false, onMore)
             }
         }
         item {
@@ -2952,19 +3009,28 @@ private fun HomeSectionHeader(title: String, subtitle: String) {
 private fun HomeShortcut(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
+    active: Boolean,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier.clip(GaplinCorners.Control)
-            .background(SurfaceDark)
-            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
-            .clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Row(
+        Modifier.clip(RoundedCornerShape(50))
+            .then(
+                if (active) Modifier.background(Brush.linearGradient(listOf(Color(0xFF8B3DFF), Color(0xFF6D28D9))))
+                else Modifier.background(SurfaceDark).border(1.dp, GaplinPalette.OutlineSoft, RoundedCornerShape(50))
+            )
+            .clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, label, tint = VioletSoft, modifier = Modifier.size(22.dp))
-        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, label, tint = if (active) Color.White else Color(0xFFB9C4D8), modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            color = if (active) Color.White else Color(0xFFB9C4D8),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
 

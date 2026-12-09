@@ -11,6 +11,11 @@
     <!-- Início -->
     <string name="home_hero_title">Sua música em qualquer lugar!</string>
     <string name="home_hero_subtitle">Suas músicas, vídeos e downloads em um só lugar.</string>
+    <string name="home_hero_line1">Sua música</string>
+    <string name="home_hero_slide1_line2">em qualquer lugar!</string>
+    <string name="home_hero_slide1_sub">Ouça, assista e baixe suas músicas favoritas.</string>
+    <string name="home_hero_slide2_line2">em outro nível!</string>
+    <string name="home_hero_slide2_sub">Ouça, assista e baixe seus favoritos com qualidade premium.</string>
     <string name="home_music">Músicas</string>
     <string name="home_videos">Vídeos</string>
     <string name="home_recent">Adicionados recentemente</string>
@@ -23,6 +28,7 @@
     <string name="home_featured_playlists_sub">Suas playlists, prontas para tocar</string>
     <string name="home_new_releases">Novos lançamentos</string>
     <string name="home_new_releases_sub">Adicionados recentemente à biblioteca</string>
+    <string name="home_see_more">Ver mais</string>
     <string name="home_empty_title">Sua biblioteca está vazia</string>
     <string name="home_empty_sub">Baixe músicas na aba Downloads ou importe seus arquivos para começar.</string>
     <string name="home_search_hint">Buscar nesta biblioteca</string>
