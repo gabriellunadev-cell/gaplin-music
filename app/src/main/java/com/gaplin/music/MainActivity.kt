@@ -49,7 +49,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -111,7 +114,8 @@ private val TextMuted = GaplinPalette.TextSecondary
 
 
 private enum class AppTab(val label: String) {
-    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre"), PLAYLISTS("Playlists")
+    HOME("Início"), MUSIC("Música"), FILES("Pastas"), FAVORITES("Favoritos"), VIDEOS("Vídeo"), DOWNLOADS("Downloads"), MORE("Mais"), ABOUT("Sobre"), PLAYLISTS("Playlists"),
+    EXPLORE("Explorar"), PROFILE("Perfil"), RADIO("Rádio Online"), TV("Canais de TV"), SETTINGS("Configurações"), PREMIUM("Seja Premium"), INVITE("Convidar Amigos"), COUPONS("Cupons e Ofertas"), HELP("Ajuda e Suporte")
 }
 
 class MainActivity : ComponentActivity() {
@@ -177,8 +181,9 @@ class MainActivity : ComponentActivity() {
             val libraryViewModel: LibraryViewModel = viewModel()
             val libraryRepository = remember { MediaLibraryRepository(this@MainActivity) }
             var catalog by remember { mutableStateOf(MediaSnapshot(emptyList(), emptyList())) }
-            var activeTab by remember { mutableStateOf(AppTab.MUSIC) }
+            var activeTab by remember { mutableStateOf(AppTab.HOME) }
             var search by remember { mutableStateOf("") }
+            var exploreQuery by remember { mutableStateOf("") }
             val favoriteUris by libraryViewModel.favoriteUris.collectAsState()
             val playCounts by libraryViewModel.playCounts.collectAsState()
             var currentAudio by remember { mutableStateOf<AudioTrack?>(null) }
@@ -226,7 +231,8 @@ class MainActivity : ComponentActivity() {
                     selectedPlaylistId != null || selectedDevicePlaylistId != null ||
                     selectedMusicGroup != null || selectedSmartGenre != null ||
                     selectedFilterGroup != null ||
-                    activeTab == AppTab.ABOUT
+                    activeTab == AppTab.ABOUT ||
+                    activeTab in setOf(AppTab.EXPLORE, AppTab.PROFILE, AppTab.RADIO, AppTab.TV, AppTab.SETTINGS, AppTab.PREMIUM, AppTab.INVITE, AppTab.COUPONS, AppTab.HELP)
             ) {
                 when {
                     selectedFolder != null -> selectedFolder = null
@@ -236,6 +242,7 @@ class MainActivity : ComponentActivity() {
                     selectedMusicGroup != null -> selectedMusicGroup = null
                     selectedFilterGroup != null -> selectedFilterGroup = null
                     selectedSmartGenre != null -> selectedSmartGenre = null
+                    activeTab in setOf(AppTab.EXPLORE, AppTab.PROFILE, AppTab.RADIO, AppTab.TV, AppTab.SETTINGS, AppTab.PREMIUM, AppTab.INVITE, AppTab.COUPONS, AppTab.HELP) -> activeTab = AppTab.HOME
                     activeTab == AppTab.ABOUT -> activeTab = AppTab.MORE
                 }
             }
@@ -374,6 +381,25 @@ class MainActivity : ComponentActivity() {
                 libraryViewModel.toggleFavorite(track.uri.toString())
             }
 
+            // Navegação do drawer / telas novas (bloco 1, 1.4.45): troca a aba,
+            // opcionalmente abre uma seção da aba Música e limpa detalhes abertos.
+            fun openTab(tab: AppTab, section: String? = null) {
+                activeTab = tab
+                if (section != null) {
+                    musicSection = section
+                    musicFilter = "Todas"
+                    selectedFilterGroup = null
+                }
+                selectedFolder = null
+                selectedSeries = null
+                selectedMusicGroup = null
+                selectedFilterGroup = null
+                selectedPlaylistId = null
+                selectedDevicePlaylistId = null
+                selectedSmartGenre = null
+                search = ""
+            }
+
             fun playAudio(track: AudioTrack, sourceQueue: List<AudioTrack> = catalog.audio) {
                 val key = track.uri.toString()
                 libraryViewModel.recordPlay(key)
@@ -466,6 +492,21 @@ class MainActivity : ComponentActivity() {
                     playbackError = null
                     scanError = null
                 }
+                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        GaplinDrawerContent(
+                            activeTab = activeTab,
+                            musicSection = musicSection,
+                            onNavigate = { tab, section ->
+                                openTab(tab, section)
+                                scope.launch { drawerState.close() }
+                            },
+                            onExit = { this@MainActivity.finish() }
+                        )
+                    }
+                ) {
                 Scaffold(
                     containerColor = Bg,
                     snackbarHost = {
@@ -482,26 +523,12 @@ class MainActivity : ComponentActivity() {
                             containerColor = GaplinPalette.NavigationGlass,
                             tonalElevation = 0.dp
                         ) {
-                            listOf(AppTab.MUSIC, AppTab.VIDEOS, AppTab.DOWNLOADS, AppTab.PLAYLISTS, AppTab.MORE).forEach { tab ->
-                                val moreSelected = activeTab in setOf(AppTab.HOME, AppTab.FILES, AppTab.FAVORITES, AppTab.MORE, AppTab.ABOUT)
-                                val isSelected = when (tab) {
-                                    AppTab.MORE -> moreSelected
-                                    AppTab.PLAYLISTS -> activeTab == AppTab.MUSIC && musicSection == "Playlists"
-                                    else -> activeTab == tab
-                                }
+                            listOf(AppTab.HOME, AppTab.EXPLORE, AppTab.DOWNLOADS, AppTab.PROFILE).forEach { tab ->
+                                val isSelected = activeTab == tab
                                 NavigationBarItem(
                                     selected = isSelected,
                                     onClick = {
-                                        if (tab == AppTab.PLAYLISTS) {
-                                            // Aba Playlists (1.4.44): atalho para a seção
-                                            // Playlists da aba Música.
-                                            activeTab = AppTab.MUSIC
-                                            musicSection = "Playlists"
-                                            musicFilter = "Todas"
-                                            selectedFilterGroup = null
-                                        } else {
-                                            activeTab = tab
-                                        }
+                                        activeTab = tab
                                         selectedFolder = null
                                         selectedSeries = null
                                         selectedMusicGroup = null
@@ -513,10 +540,10 @@ class MainActivity : ComponentActivity() {
                                     icon = {
                                         Icon(
                                             when (tab) {
-                                                AppTab.MUSIC -> Icons.Default.MusicNote
-                                                AppTab.VIDEOS -> Icons.Default.VideoLibrary
+                                                AppTab.HOME -> Icons.Default.Home
+                                                AppTab.EXPLORE -> Icons.Default.Search
                                                 AppTab.DOWNLOADS -> Icons.Default.Download
-                                                AppTab.PLAYLISTS -> Icons.Default.QueueMusic
+                                                AppTab.PROFILE -> Icons.Default.Person
                                                 else -> Icons.Default.MoreHoriz
                                             },
                                             contentDescription = tab.label,
@@ -546,7 +573,7 @@ class MainActivity : ComponentActivity() {
                         Modifier.fillMaxSize().padding(insets)
                             .padding(horizontal = 18.dp)
                     ) {
-                        TopBrand(onRefresh = { scanLibrary(forceRefresh = true) })
+                        TopBrand(onMenu = { scope.launch { drawerState.open() } }, onRefresh = { scanLibrary(forceRefresh = true) })
                         Column(Modifier.weight(1f).fillMaxWidth()) {
                             // Transição de abas com física de mola (item 19): desliza e
                             // desvanece na direção da aba, sem trocar o conteúdo de repente.
@@ -1037,6 +1064,71 @@ class MainActivity : ComponentActivity() {
                                 onAbout = { activeTab = AppTab.ABOUT }
                             )
                             AppTab.ABOUT -> AboutScreen(onBack = { activeTab = AppTab.MORE })
+                            AppTab.EXPLORE -> ExploreScreen(
+                                query = exploreQuery,
+                                onQueryChange = { exploreQuery = it },
+                                catalog = catalog,
+                                currentAudio = currentAudio,
+                                favoriteUris = favoriteUris,
+                                onPlayAudio = { playAudio(it, catalog.audio) },
+                                onPlayVideo = ::playVideo,
+                                onToggleFavorite = ::toggleFavorite,
+                                onOpenDownloads = { openTab(AppTab.DOWNLOADS) }
+                            )
+                            AppTab.PROFILE -> ProfileScreen(
+                                catalog = catalog,
+                                playlists = playlists,
+                                favoriteCount = favoriteUris.size,
+                                onSettings = { openTab(AppTab.SETTINGS) },
+                                onAbout = { openTab(AppTab.ABOUT) },
+                                onFavorites = { openTab(AppTab.FAVORITES) },
+                                onDownloads = { openTab(AppTab.DOWNLOADS) }
+                            )
+                            // Rádio e TV (bloco 1, 1.4.45): destinos placeholder com
+                            // texto "em breve" — os blocos de rádio e TV preenchem
+                            // estas telas nas próximas etapas.
+                            AppTab.RADIO -> SoonScreen(
+                                title = "Rádio Online",
+                                message = "As rádios online estão chegando ao Gaplin. Em breve você vai ouvir suas estações favoritas direto do app.",
+                                icon = Icons.Default.Radio,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.TV -> SoonScreen(
+                                title = "Canais de TV",
+                                message = "Os canais de TV estão chegando ao Gaplin. Em breve você vai assistir aos seus canais favoritos direto do app.",
+                                icon = Icons.Default.LiveTv,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.SETTINGS -> SoonScreen(
+                                title = "Configurações",
+                                message = "A tela de configurações do Gaplin ainda está sendo preparada e chega em uma próxima atualização.",
+                                icon = Icons.Default.Settings,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.PREMIUM -> SoonScreen(
+                                title = "Seja Premium",
+                                message = "O Premium do Gaplin está chegando, com recursos exclusivos para quem apoia o app. Avisaremos por aqui quando estiver disponível.",
+                                icon = Icons.Default.Diamond,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.INVITE -> SoonScreen(
+                                title = "Convidar Amigos",
+                                message = "Convide seus amigos para conhecer o Gaplin Music. O convite direto pelo app está chegando.",
+                                icon = Icons.Default.GroupAdd,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.COUPONS -> SoonScreen(
+                                title = "Cupons e Ofertas",
+                                message = "Cupons e ofertas exclusivas estão chegando ao Gaplin. Fique de olho nas próximas atualizações.",
+                                icon = Icons.Default.CardGift,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
+                            AppTab.HELP -> SoonScreen(
+                                title = "Ajuda e Suporte",
+                                message = "A central de ajuda está chegando. Enquanto isso, consulte a tela Sobre o App para ver a versão e a política de privacidade.",
+                                icon = Icons.Default.HelpOutline,
+                                onBack = { activeTab = AppTab.HOME }
+                            )
                             AppTab.DOWNLOADS -> DownloadsScreen(
                                 onLibraryRefresh = { scanLibrary(forceRefresh = true) },
                                 onPlayDownloaded = { media ->
@@ -1377,6 +1469,7 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
+                }
             }
         }
     }
@@ -1486,11 +1579,28 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun TopBrand(onRefresh: () -> Unit) {
+private fun TopBrand(onMenu: () -> Unit, onRefresh: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier.size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(SurfaceDark)
+                .border(1.dp, GaplinPalette.Outline, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            IconButton(onClick = onMenu) {
+                Icon(
+                    Icons.Default.Menu,
+                    "Abrir menu",
+                    tint = VioletSoft,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(9.dp))
         Box(
             Modifier.size(48.dp)
                 .clip(RoundedCornerShape(16.dp))
@@ -1752,6 +1862,289 @@ private fun AboutScreen(onBack: () -> Unit) {
         ) {
             Text(THIRD_PARTY_NOTICES, color = TextMuted, fontSize = 11.sp)
         }
+    }
+}
+
+
+@Composable
+private fun GaplinDrawerContent(
+    activeTab: AppTab,
+    musicSection: String,
+    onNavigate: (AppTab, String?) -> Unit,
+    onExit: () -> Unit
+) {
+    ModalDrawerSheet(
+        drawerContainerColor = GaplinPalette.Navigation,
+        drawerContentColor = GaplinPalette.TextPrimary
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(vertical = 12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF111329))
+                        .border(1.dp, Color(0xFF51318A), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_gaplin_logo),
+                        contentDescription = "Gaplin Music",
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text(
+                        "GAPLIN MUSIC",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.1.sp
+                    )
+                    Text(
+                        stringResource(R.string.brand_tagline),
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        letterSpacing = .45.sp
+                    )
+                }
+            }
+            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+            DrawerSectionLabel("Navegar")
+            DrawerItem("Início", Icons.Default.Home, activeTab == AppTab.HOME) { onNavigate(AppTab.HOME, null) }
+            DrawerItem("Explorar", Icons.Default.Explore, activeTab == AppTab.EXPLORE) { onNavigate(AppTab.EXPLORE, null) }
+            DrawerItem("Playlists", Icons.Default.QueueMusic, activeTab == AppTab.MUSIC && musicSection == "Playlists") { onNavigate(AppTab.MUSIC, "Playlists") }
+            DrawerItem("Favoritos", Icons.Default.Favorite, activeTab == AppTab.FAVORITES) { onNavigate(AppTab.FAVORITES, null) }
+            DrawerItem("Histórico", Icons.Default.History, activeTab == AppTab.MUSIC && musicSection == "Recentemente adicionadas") { onNavigate(AppTab.MUSIC, "Recentemente adicionadas") }
+            DrawerItem("Downloads", Icons.Default.Download, activeTab == AppTab.DOWNLOADS) { onNavigate(AppTab.DOWNLOADS, null) }
+            DrawerItem("Minha Biblioteca", Icons.Default.LibraryMusic, activeTab == AppTab.MUSIC && musicSection == "Músicas") { onNavigate(AppTab.MUSIC, "Músicas") }
+            DrawerItem("Rádio Online", Icons.Default.Radio, activeTab == AppTab.RADIO) { onNavigate(AppTab.RADIO, null) }
+            DrawerItem("Canais de TV", Icons.Default.LiveTv, activeTab == AppTab.TV) { onNavigate(AppTab.TV, null) }
+            DrawerItem("Vídeos", Icons.Default.VideoLibrary, activeTab == AppTab.VIDEOS) { onNavigate(AppTab.VIDEOS, null) }
+            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+            DrawerSectionLabel("Gaplin")
+            DrawerItem("Seja Premium", Icons.Default.Diamond, activeTab == AppTab.PREMIUM) { onNavigate(AppTab.PREMIUM, null) }
+            DrawerItem("Convidar Amigos", Icons.Default.GroupAdd, activeTab == AppTab.INVITE) { onNavigate(AppTab.INVITE, null) }
+            DrawerItem("Cupons e Ofertas", Icons.Default.CardGift, activeTab == AppTab.COUPONS) { onNavigate(AppTab.COUPONS, null) }
+            HorizontalDivider(color = GaplinPalette.OutlineSoft, modifier = Modifier.padding(vertical = 8.dp, horizontal = 16.dp))
+            DrawerSectionLabel("Aplicativo")
+            DrawerItem("Configurações", Icons.Default.Settings, activeTab == AppTab.SETTINGS) { onNavigate(AppTab.SETTINGS, null) }
+            DrawerItem("Ajuda e Suporte", Icons.Default.HelpOutline, activeTab == AppTab.HELP) { onNavigate(AppTab.HELP, null) }
+            DrawerItem("Sobre o App", Icons.Default.Info, activeTab == AppTab.ABOUT) { onNavigate(AppTab.ABOUT, null) }
+            DrawerItem("Sair", Icons.Default.Logout, false, onClick = onExit)
+        }
+    }
+}
+
+@Composable
+private fun DrawerSectionLabel(title: String) {
+    Text(
+        title.uppercase(),
+        color = TextMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+        modifier = Modifier.padding(horizontal = 28.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun DrawerItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    NavigationDrawerItem(
+        label = { Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium) },
+        icon = { Icon(icon, label, modifier = Modifier.size(22.dp)) },
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = Violet.copy(alpha = .18f),
+            unselectedContainerColor = Color.Transparent,
+            selectedIconColor = Color.White,
+            selectedTextColor = Color.White,
+            unselectedIconColor = TextMuted,
+            unselectedTextColor = GaplinPalette.TextPrimary
+        )
+    )
+}
+
+/** Tela simples "em breve": explica que o recurso está chegando, sem fingir função. */
+@Composable
+private fun SoonScreen(
+    title: String,
+    message: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onBack: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Voltar", tint = Color.White) }
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(
+            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                .background(GaplinGradients.heroCard())
+                .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
+                .padding(22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    Modifier.size(72.dp).clip(CircleShape)
+                        .background(Violet.copy(alpha = .16f))
+                        .border(1.dp, Violet.copy(alpha = .3f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, title, tint = VioletSoft, modifier = Modifier.size(34.dp))
+                }
+                GaplinGradientTitle(title, fontSize = 22.sp)
+                Text("EM BREVE", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text(message, color = TextMuted, fontSize = 13.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
+            }
+        }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text("Voltar ao início")
+        }
+    }
+}
+
+/** Explorar: busca na biblioteca local (músicas e vídeos) + atalho para buscar e baixar. */
+@Composable
+private fun ExploreScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    catalog: MediaSnapshot,
+    currentAudio: AudioTrack?,
+    favoriteUris: Set<String>,
+    onPlayAudio: (AudioTrack) -> Unit,
+    onPlayVideo: (VideoEntry) -> Unit,
+    onToggleFavorite: (AudioTrack) -> Unit,
+    onOpenDownloads: () -> Unit
+) {
+    val audioResults = remember(catalog.audio, query) {
+        if (query.isBlank()) emptyList() else catalog.audio.filter {
+            it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
+        }
+    }
+    val videoResults = remember(catalog.videos, query) {
+        if (query.isBlank()) emptyList() else catalog.videos.filter {
+            it.title.contains(query, true) || it.seriesName.contains(query, true) || it.folderName.contains(query, true)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeading("Explorar", "Busque na sua biblioteca ou descubra para baixar")
+        SearchBox(query, onQueryChange)
+        if (query.isBlank()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                MoreOptionCard(
+                    "Buscar e baixar",
+                    "Pesquise no YouTube e salve músicas e vídeos na biblioteca.",
+                    Icons.Default.Download,
+                    onOpenDownloads
+                )
+                EmptyPanel(
+                    Icons.Default.Search,
+                    "O que você quer ouvir hoje?",
+                    "Digite o nome de uma música, artista ou álbum da sua biblioteca — ou toque em \"Buscar e baixar\" para encontrar conteúdo novo."
+                )
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
+                if (audioResults.isNotEmpty()) {
+                    item { Text("MÚSICAS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    items(audioResults, key = { it.uri.toString() }) { track ->
+                        AudioRow(track, currentAudio, track.uri.toString() in favoriteUris, false, { onPlayAudio(track) }, { onToggleFavorite(track) }, {}, {})
+                    }
+                }
+                if (videoResults.isNotEmpty()) {
+                    item { Text("VÍDEOS", color = VioletSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    items(videoResults, key = { it.uri.toString() }) { video ->
+                        VideoRow(video) { onPlayVideo(video) }
+                    }
+                }
+                if (audioResults.isEmpty() && videoResults.isEmpty()) {
+                    item {
+                        EmptyPanel(
+                            Icons.Default.SearchOff,
+                            "Nada por aqui",
+                            "Nenhuma música ou vídeo da biblioteca corresponde a \"$query\". Tente outro termo ou busque para baixar."
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Perfil: dados da biblioteca local do usuário, sem conta externa. */
+@Composable
+private fun ProfileScreen(
+    catalog: MediaSnapshot,
+    playlists: List<LocalPlaylist>,
+    favoriteCount: Int,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+    onFavorites: () -> Unit,
+    onDownloads: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(top = 10.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        ScreenHeading("Perfil", "Sua conta local no Gaplin")
+        Box(
+            Modifier.fillMaxWidth().clip(GaplinCorners.CardLarge)
+                .background(GaplinGradients.heroCard())
+                .border(1.dp, Color(0xFF344766), GaplinCorners.CardLarge)
+                .padding(18.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(64.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(GaplinGradients.Aurora)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Default.Person, "Usuário", tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text("Usuário", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Conta local — sem login ou senha", color = TextMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(6.dp))
+                    GaplinStatusPill("Gaplin Music", GaplinPalette.Secondary)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            StatCard("MÚSICAS", catalog.audio.size.toString(), Icons.Default.MusicNote, Modifier.weight(1f))
+            StatCard("PLAYLISTS", playlists.size.toString(), Icons.Default.QueueMusic, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            StatCard("FAVORITOS", favoriteCount.toString(), Icons.Default.Favorite, Modifier.weight(1f))
+            StatCard("VÍDEOS", catalog.videos.size.toString(), Icons.Default.Movie, Modifier.weight(1f))
+        }
+        MoreOptionCard("Favoritos", "Suas músicas salvas", Icons.Default.Favorite, onFavorites)
+        MoreOptionCard("Downloads", "Buscar e gerenciar downloads", Icons.Default.Download, onDownloads)
+        MoreOptionCard("Configurações", "Preferências do aplicativo", Icons.Default.Settings, onSettings)
+        MoreOptionCard("Sobre o App", "Versão, privacidade e licenças", Icons.Default.Info, onAbout)
     }
 }
 
