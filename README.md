@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão desta branch: 1.4.46 (versionCode 63, targetSdk 36, minSdk 24).**
+**Versão desta branch: 1.4.47 (versionCode 64, targetSdk 36, minSdk 24).**
 
 ## Recursos implementados
 
@@ -28,9 +28,10 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Fundação (1.4.43, Lote 4): estado da biblioteca extraído para `LibraryViewModel` com Room (favoritos e playlists) e DataStore (contagens), com migração única dos dados antigos; testes do fluxo principal (parsing da migração, preferências e Room instrumentado).
 - Visual avançado (1.4.43, item 19): cor dinâmica extraída da capa tingindo o fundo do player (com transição animada ao trocar de faixa), capa desfocada em tela cheia atrás do visualizador, blur real no vidro do mini player, transições de aba com física de mola e controles de vídeo Aurora (barra de progresso violeta/ciano e moldura em gradiente). Fonte própria e letras no player ficam para depois (a fonte precisa de binários e as letras não têm fonte de dados).
 - Navegação (1.4.44): aba "Playlists" na barra inferior (ao lado de Música, Vídeo, Downloads e Mais) e filtro na aba Música — "Todas", "Por categoria" (agrupada por gênero) e "Por pasta" (agrupada por diretório) — lembrando a última escolha enquanto o app está aberto.
-- Dependências (1.4.43, item 18): **não atualizadas** — Media3 continua 1.8.0 e Coil 2.7.0; a atualização para Media3 1.11.1 / Coil 3.5.0 ficou para a 1.4.44 (ver `CHANGELOG_1.4.43.md`).
+- Dependências (1.4.43, item 18): atualizadas na 1.4.47 — Media3 1.11.1 e Coil 3.5.0 (ver `CHANGELOG_1.4.47.md`).
 - Reforma geral (1.4.45): menu lateral (drawer) com 17 itens e tela Início com hero, atalhos, Em alta, Playlists em destaque e Novos lançamentos; navegação inferior Início/Explorar/Downloads/Perfil; playlists compartilháveis por código, link ou JSON, com download dos itens importados e camada VPS pronta sem servidor (`docs/VPS-INTEGRATION.md`); Rádio Online com estações do Brasil via Radio Browser, lista curada e favoritas (`docs/RADIO.md`); Canais de TV com conexão Xtream Codes e credenciais só no aparelho (`docs/XTREAM.md`).
 - Refinamento visual (1.4.46): drawer, tela Início/hero, seções e lista de faixas idênticos às imagens de referência.
+- Dependências (1.4.47, item 18): Media3 1.8.0 → 1.11.1 e Coil 2.7.0 → 3.5.0 (com `coil-network-okhttp`), com imports migrados para `coil3.*` nas telas de Downloads e de TV.
 
 ## Publicação na Play Store
 
