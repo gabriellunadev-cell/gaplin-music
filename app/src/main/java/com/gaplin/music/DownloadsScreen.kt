@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -1179,12 +1180,12 @@ private fun DownloadResultCard(
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(item.thumbnailUrl)
-                    .placeholder(R.drawable.ic_gaplin_logo)
-                    .error(R.drawable.ic_gaplin_logo)
                     .crossfade(true)
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .memoryCachePolicy(CachePolicy.ENABLED)
                     .build(),
+                placeholder = painterResource(R.drawable.ic_gaplin_logo),
+                error = painterResource(R.drawable.ic_gaplin_logo),
                 contentDescription = "Capa de " + item.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
@@ -1345,12 +1346,12 @@ private fun DownloadDetail(
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(item.thumbnailUrl)
-                            .placeholder(R.drawable.ic_gaplin_logo)
-                            .error(R.drawable.ic_gaplin_logo)
                             .crossfade(true)
                             .diskCachePolicy(CachePolicy.ENABLED)
                             .memoryCachePolicy(CachePolicy.ENABLED)
                             .build(),
+                        placeholder = painterResource(R.drawable.ic_gaplin_logo),
+                        error = painterResource(R.drawable.ic_gaplin_logo),
                         contentDescription = "Capa de " + item.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop

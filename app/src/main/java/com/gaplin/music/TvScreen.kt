@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -702,12 +703,12 @@ private fun TvStreamRow(
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
                         .data(logoUrl)
-                        .placeholder(R.drawable.ic_gaplin_logo)
-                        .error(R.drawable.ic_gaplin_logo)
                         .crossfade(true)
                         .diskCachePolicy(CachePolicy.ENABLED)
                         .memoryCachePolicy(CachePolicy.ENABLED)
                         .build(),
+                    placeholder = painterResource(R.drawable.ic_gaplin_logo),
+                    error = painterResource(R.drawable.ic_gaplin_logo),
                     contentDescription = "Logo de $title",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
