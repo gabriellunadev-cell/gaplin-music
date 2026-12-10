@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 
 /** Aba da tela de TV: canais ao vivo ou VOD (filmes/séries). */
 enum class TvMode { LIVE, VOD }

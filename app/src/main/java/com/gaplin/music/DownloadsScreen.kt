@@ -64,6 +64,7 @@ import androidx.media3.session.SessionToken
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.work.WorkInfo
