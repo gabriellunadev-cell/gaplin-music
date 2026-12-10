@@ -12,6 +12,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.text.SimpleDateFormat
+import java.util.Base64
 import java.util.Date
 import java.util.Locale
 import javax.net.ssl.SSLException
@@ -30,6 +31,11 @@ import javax.net.ssl.SSLException
  * [GaplinPreferences.xtreamCredentials]), e nunca vão para logs — nenhuma
  * mensagem de erro inclui servidor, usuário ou senha. Detalhes em
  * `docs/XTREAM.md`.
+ *
+ * 1.4.48: o `get_short_epg` devolve título e descrição em base64, e alguns
+ * painéis codificam também nomes de categorias/streams — tudo é decodificado
+ * em [XtreamCodesRepository.decodeXtreamBase64], com fallback seguro para o
+ * texto original quando a decodificação falha.
  */
 
 /** Credenciais do painel Xtream Codes do usuário. */
@@ -127,10 +133,21 @@ data class XtreamEpgEntry(
     val startEpoch: Long,
     val stopEpoch: Long,
     val description: String
-)
+) {
+    /**
+     * "10:00–11:00" no horário local do aparelho; vazio quando o painel não
+     * informou início/fim válidos.
+     */
+    val timeRangeLabel: String
+        get() {
+            if (startEpoch <= 0 || stopEpoch <= 0) return ""
+            val format = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
+            return "${format.format(Date(startEpoch * 1000L))}–${format.format(Date(stopEpoch * 1000L))}"
+        }
+}
 
 object XtreamCodesRepository {
-    private const val USER_AGENT = "GaplinMusic/1.4.44 (Android)"
+    private const val USER_AGENT = "GaplinMusic/1.4.48 (Android)"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 20_000
 
@@ -227,7 +244,8 @@ object XtreamCodesRepository {
     /**
      * Grade curta do canal (EPG): os próximos programas, quando o painel
      * informa. Opcional — qualquer falha devolve lista vazia, sem erro,
-     * para nunca atrapalhar a reprodução.
+     * para nunca atrapalhar a reprodução. Título e descrição vêm em base64
+     * do painel e são decodificados em [parseShortEpg] (1.4.48).
      */
     suspend fun getShortEpg(
         credentials: XtreamCredentials,
@@ -375,7 +393,7 @@ object XtreamCodesRepository {
             for (i in 0 until array.length()) {
                 val json = array.optJSONObject(i) ?: continue
                 val id = json.optString("category_id").trim()
-                val name = json.optString("category_name").trim()
+                val name = decodeXtreamBase64(json.optString("category_name").trim(), minLength = 8)
                 if (id.isBlank() || name.isBlank()) continue
                 add(XtreamCategory(id, name, json.optInt("parent_id", 0)))
             }
@@ -387,7 +405,7 @@ object XtreamCodesRepository {
         buildList {
             for (i in 0 until array.length()) {
                 val json = array.optJSONObject(i) ?: continue
-                val name = json.optString("name").trim()
+                val name = decodeXtreamBase64(json.optString("name").trim(), minLength = 8)
                 if (name.isBlank()) continue
                 add(
                     XtreamLiveStream(
@@ -408,7 +426,7 @@ object XtreamCodesRepository {
         buildList {
             for (i in 0 until array.length()) {
                 val json = array.optJSONObject(i) ?: continue
-                val name = json.optString("name").trim()
+                val name = decodeXtreamBase64(json.optString("name").trim(), minLength = 8)
                 if (name.isBlank()) continue
                 val cover = json.optString("cover").trim()
                 val icon = json.optString("stream_icon").trim()
@@ -419,7 +437,7 @@ object XtreamCodesRepository {
                         icon = icon.ifBlank { cover },
                         cover = cover.ifBlank { icon },
                         rating = parseDouble(json.opt("rating")),
-                        plot = json.optString("plot"),
+                        plot = decodeXtreamBase64(json.optString("plot"), minLength = 8),
                         categoryId = json.optString("category_id"),
                         containerExtension = json.optString("container_extension")
                     )
@@ -433,19 +451,86 @@ object XtreamCodesRepository {
         buildList {
             for (i in 0 until listings.length()) {
                 val json = listings.optJSONObject(i) ?: continue
-                val title = json.optString("title").trim()
+                val title = decodeXtreamBase64(json.optString("title").trim())
                 if (title.isBlank()) continue
                 add(
                     XtreamEpgEntry(
                         title = title,
                         startEpoch = parseEpgTime(json, "start"),
                         stopEpoch = parseEpgTime(json, "stop"),
-                        description = json.optString("description")
+                        description = decodeXtreamBase64(json.optString("description"))
                     )
                 )
             }
         }
     }.getOrNull()
+
+    /**
+     * Decodifica um campo Xtream em base64 (1.4.48): o `get_short_epg`
+     * devolve título e descrição codificados — sem decodificar, a tela
+     * mostra o texto cru (ex.: "Q2Fzb3MgQXJxdWl2YWRvcw==" em vez de
+     * "Casos Arquivados") — e alguns painéis codificam também nomes de
+     * categorias/streams e sinopses do VOD.
+     *
+     * Seguro: só tenta decodificar quando o texto parece base64 (só
+     * caracteres do alfabeto base64, tamanho múltiplo de 4) E decodifica
+     * para texto UTF-8 legível, sem caracteres de controle, que recodifica
+     * igual ao original. Qualquer falha devolve o texto original, sem
+     * quebrar — um título em texto puro ("Jornal", "AMC HD") passa intacto.
+     * Nomes e sinopses usam [minLength] = 8 para não confundir um nome
+     * curto com base64; títulos/descrições do EPG usam o padrão 4.
+     */
+    internal fun decodeXtreamBase64(raw: String, minLength: Int = 4): String {
+        val clean = raw.trim().replace("\\s".toRegex(), "")
+        if (clean.length < minLength || clean.length % 4 != 0) return raw
+        if (!clean.all {
+                it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' ||
+                    it == '+' || it == '/' || it == '=' || it == '-' || it == '_'
+            }
+        ) return raw
+        val bytes = runCatching { Base64.getDecoder().decode(clean) }.getOrNull()
+            ?: runCatching { Base64.getUrlDecoder().decode(clean) }.getOrNull()
+            ?: return raw
+        val text = runCatching { String(bytes, Charsets.UTF_8) }.getOrNull() ?: return raw
+        if (text.isBlank()) return raw
+        // Texto legível: sem caracteres de controle (exceto quebra de linha
+        // e tab) e sem U+FFFD (sinal de UTF-8 inválido).
+        if (text.any { (it < ' ' && it != '\n' && it != '\r' && it != '\t') || it == '\uFFFD' }) return raw
+        // Recodificar tem que devolver o original: evita trocar um nome
+        // comum por lixo que por acaso decodifica.
+        val roundTrip = runCatching {
+            if ('-' in clean || '_' in clean) Base64.getUrlEncoder().encodeToString(bytes)
+            else Base64.getEncoder().encodeToString(bytes)
+        }.getOrNull() ?: return raw
+        if (roundTrip.trimEnd('=') != clean.trimEnd('=')) return raw
+        return text.trim()
+    }
+
+    /**
+     * Programa atual + próximo da grade (1.4.48): o atual é o que cobre
+     * [nowEpochSeconds]; sem atual, o próximo é o primeiro que ainda vai
+     * começar (ou terminar). Sem grade válida, `(null, null)` — quem chama
+     * mostra "Sem programação no momento" em vez de lixo.
+     */
+    internal fun pickCurrentAndNextEpg(
+        entries: List<XtreamEpgEntry>,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1000L
+    ): Pair<XtreamEpgEntry?, XtreamEpgEntry?> {
+        if (entries.isEmpty()) return null to null
+        val ordered = entries.sortedBy { if (it.startEpoch > 0) it.startEpoch else Long.MAX_VALUE }
+        val current = ordered.firstOrNull {
+            it.startEpoch in 1..nowEpochSeconds && nowEpochSeconds < it.stopEpoch
+        }
+        if (current != null) {
+            val next = ordered.firstOrNull {
+                it !== current && it.startEpoch > 0 && it.startEpoch >= current.stopEpoch
+            } ?: ordered.firstOrNull { it !== current && it.stopEpoch > nowEpochSeconds }
+            return current to next
+        }
+        val next = ordered.firstOrNull { it.startEpoch > nowEpochSeconds }
+            ?: ordered.firstOrNull { it.stopEpoch > nowEpochSeconds }
+        return null to next
+    }
 
     /**
      * Início/fim do EPG: o painel pode mandar epoch (`start_timestamp`),
