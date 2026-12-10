@@ -2,7 +2,7 @@
 
 Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 
-**Versão desta branch: 1.4.47 (versionCode 64, targetSdk 36, minSdk 24).**
+**Versão desta branch: 1.4.48 (versionCode 65, targetSdk 36, minSdk 24).**
 
 ## Recursos implementados
 
@@ -32,6 +32,7 @@ Reprodutor multimídia Android nativo da Gaplin Tecnologia.
 - Reforma geral (1.4.45): menu lateral (drawer) com 17 itens e tela Início com hero, atalhos, Em alta, Playlists em destaque e Novos lançamentos; navegação inferior Início/Explorar/Downloads/Perfil; playlists compartilháveis por código, link ou JSON, com download dos itens importados e camada VPS pronta sem servidor (`docs/VPS-INTEGRATION.md`); Rádio Online com estações do Brasil via Radio Browser, lista curada e favoritas (`docs/RADIO.md`); Canais de TV com conexão Xtream Codes e credenciais só no aparelho (`docs/XTREAM.md`).
 - Refinamento visual (1.4.46): drawer, tela Início/hero, seções e lista de faixas idênticos às imagens de referência.
 - Dependências (1.4.47, item 18): Media3 1.8.0 → 1.11.1 e Coil 2.7.0 → 3.5.0 (com `coil-network-okhttp`), com imports migrados para `coil3.*` nas telas de Downloads e de TV.
+- Canais de TV (1.4.48): EPG do Xtream decodificado de base64 (título e descrição — antes a faixa "Agora:" mostrava o texto cru, ex.: `Q2Fzb3MgQXJxdWl2YWRvcw==`); cada linha de canal mostra o programa atual e o próximo, com horário local, e "Sem programação no momento" quando não há grade; chips de categoria com rolagem até o fim sem cortar o último chip (ver `CHANGELOG_1.4.48.md`).
 
 ## Publicação na Play Store
 
