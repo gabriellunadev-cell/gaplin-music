@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -138,20 +139,34 @@ class FileManagerActivity : ComponentActivity() {
             .getString("media_tree_uri", null)?.let(Uri::parse)
         refreshPermissions()
         setContent {
-            var filter by remember { mutableStateOf(ManagerFilter.ALL) }
+            val initialFilter = remember {
+                intent.getStringExtra("initial_filter")
+                    ?.let { runCatching { ManagerFilter.valueOf(it) }.getOrDefault(ManagerFilter.ALL) }
+                    ?: ManagerFilter.ALL
+            }
+            var filter by remember { mutableStateOf(initialFilter) }
             var selectedUris by remember { mutableStateOf<Set<String>>(emptySet()) }
             var showDeleteConfirmation by remember { mutableStateOf(false) }
 
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFFB67CFF),
-                secondary = Color(0xFF4AA8FF),
-                background = Color(0xFF050D22),
-                surface = Color(0xFF0D1B3A)
-            )) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = GaplinPalette.Primary,
+                    onPrimary = Color.White,
+                    secondary = GaplinPalette.Secondary,
+                    background = GaplinPalette.Background,
+                    onBackground = GaplinPalette.TextPrimary,
+                    surface = GaplinPalette.Surface,
+                    onSurface = GaplinPalette.TextPrimary,
+                    surfaceVariant = GaplinPalette.SurfaceRaised,
+                    onSurfaceVariant = GaplinPalette.TextSecondary,
+                    outline = GaplinPalette.Outline,
+                    error = GaplinPalette.Danger
+                )
+            ) {
                 androidx.compose.foundation.layout.Column(
                     androidx.compose.ui.Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF050D22))
+                        .background(GaplinPalette.Background)
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     FileManagerScreen(
@@ -194,7 +209,7 @@ class FileManagerActivity : ComponentActivity() {
                 if (showDeleteConfirmation) {
                     AlertDialog(
                         onDismissRequest = { showDeleteConfirmation = false },
-                        title = { Text("Excluir arquivos selecionados?") },
+                        title = { Text(stringResource(R.string.fm_delete_title)) },
                         text = {
                             Text(
                                 "Você selecionou ${selectedUris.size} arquivo(s). O Android poderá pedir autorização para apagar itens da biblioteca. Esta ação não pode ser desfeita."
@@ -206,10 +221,10 @@ class FileManagerActivity : ComponentActivity() {
                                 showDeleteConfirmation = false
                                 selectedUris = emptySet()
                                 deleteFiles(files)
-                            }) { Text("Excluir") }
+                            }) { Text(stringResource(R.string.fm_delete)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancelar") }
+                            TextButton(onClick = { showDeleteConfirmation = false }) { Text(stringResource(R.string.fm_cancel)) }
                         }
                     )
                 }
@@ -217,10 +232,10 @@ class FileManagerActivity : ComponentActivity() {
                 statusMessage?.let { message ->
                     AlertDialog(
                         onDismissRequest = { statusMessage = null },
-                        title = { Text("Gerenciador de arquivos") },
+                        title = { Text(stringResource(R.string.fm_title)) },
                         text = { Text(message) },
                         confirmButton = {
-                            TextButton(onClick = { statusMessage = null }) { Text("Entendi") }
+                            TextButton(onClick = { statusMessage = null }) { Text(stringResource(R.string.fm_understood)) }
                         }
                     )
                 }
@@ -329,7 +344,8 @@ class FileManagerActivity : ComponentActivity() {
     private fun deleteFiles(files: List<ManagedMediaFile>) {
         if (files.isEmpty()) return
         val safFiles = files.filter { it.isSaf }
-        val mediaStoreUris = files.filterNot { it.isSaf }.map { it.uri }
+        val privateFiles = files.filter { it.isPrivateDownload }
+        val mediaStoreUris = files.filterNot { it.isSaf || it.isPrivateDownload }.map { it.uri }
 
         if (safFiles.isNotEmpty() && !hasWriteAccessToSelectedTree()) {
             statusMessage = "Para excluir arquivos da pasta escolhida, é necessário vinculá-la novamente com permissão de edição. Use “Conectar pasta” e escolha a mesma pasta."
@@ -338,24 +354,30 @@ class FileManagerActivity : ComponentActivity() {
 
         if (mediaStoreUris.isEmpty()) {
             lifecycleScope.launch {
+                val deletedPrivate = withContext(Dispatchers.IO) {
+                    privateFiles.filter { FileManagerRepository.deletePrivateDownload(this@FileManagerActivity, it.uri) }.map { it.uri }
+                }
                 val deletedSaf = withContext(Dispatchers.IO) {
                     safFiles.filter { FileManagerRepository.deleteSafDocument(this@FileManagerActivity, it.uri) }
                         .map { it.uri }
                 }
-                cleanupLocalReferences(deletedSaf)
-                statusMessage = "${deletedSaf.size} arquivo(s) removido(s) da pasta selecionada."
+                cleanupLocalReferences(deletedPrivate + deletedSaf)
+                statusMessage = "${deletedPrivate.size} download(s) privado(s) e ${deletedSaf.size} arquivo(s) da pasta selecionada removidos."
                 scanFiles()
             }
         } else {
             // Ask Android to authorize MediaStore deletion before removing any SAF originals.
             requestMediaStoreDelete(mediaStoreUris) {
                 lifecycleScope.launch {
+                    val deletedPrivate = withContext(Dispatchers.IO) {
+                        privateFiles.filter { FileManagerRepository.deletePrivateDownload(this@FileManagerActivity, it.uri) }.map { it.uri }
+                    }
                     val deletedSaf = withContext(Dispatchers.IO) {
                         safFiles.filter { FileManagerRepository.deleteSafDocument(this@FileManagerActivity, it.uri) }
                             .map { it.uri }
                     }
-                    cleanupLocalReferences(deletedSaf + mediaStoreUris)
-                    statusMessage = "Exclusão concluída. ${deletedSaf.size} arquivo(s) SAF removido(s)."
+                    cleanupLocalReferences(deletedPrivate + deletedSaf + mediaStoreUris)
+                    statusMessage = "Exclusão concluída. ${deletedPrivate.size} download(s) privado(s) e ${deletedSaf.size} arquivo(s) SAF removidos."
                     scanFiles()
                 }
             }
@@ -383,25 +405,32 @@ class FileManagerActivity : ComponentActivity() {
             }
 
             val safSources = copyResult.copied.filter { it.isSaf }
-            val mediaSources = copyResult.copied.filterNot { it.isSaf }.map { it.uri }
+            val privateSources = copyResult.copied.filter { it.isPrivateDownload }
+            val mediaSources = copyResult.copied.filterNot { it.isSaf || it.isPrivateDownload }.map { it.uri }
 
             suspend fun removeSafSources(): List<Uri> = withContext(Dispatchers.IO) {
                 safSources.filter { FileManagerRepository.deleteSafDocument(this@FileManagerActivity, it.uri) }
                     .map { it.uri }
             }
+            suspend fun removePrivateSources(): List<Uri> = withContext(Dispatchers.IO) {
+                privateSources.filter { FileManagerRepository.deletePrivateDownload(this@FileManagerActivity, it.uri) }
+                    .map { it.uri }
+            }
 
             val summary = "Copiados: ${copyResult.copied.size}; falharam: ${copyResult.failed.size}."
             if (mediaSources.isEmpty()) {
+                val deletedPrivate = removePrivateSources()
                 val deletedSaf = removeSafSources()
-                cleanupLocalReferences(deletedSaf)
-                statusMessage = "$summary Origens SAF removidas: ${deletedSaf.size}."
+                cleanupLocalReferences(deletedPrivate + deletedSaf)
+                statusMessage = "$summary Downloads privados removidos: ${deletedPrivate.size}; origens SAF removidas: ${deletedSaf.size}."
                 scanFiles()
             } else {
                 requestMediaStoreDelete(mediaSources, isMove = true) {
                     lifecycleScope.launch {
+                        val deletedPrivate = removePrivateSources()
                         val deletedSaf = removeSafSources()
-                        cleanupLocalReferences(deletedSaf + mediaSources)
-                        statusMessage = "$summary Origens SAF removidas: ${deletedSaf.size}. Os originais da biblioteca Android foram excluídos após sua autorização."
+                        cleanupLocalReferences(deletedPrivate + deletedSaf + mediaSources)
+                        statusMessage = "$summary Downloads privados removidos: ${deletedPrivate.size}; origens SAF removidas: ${deletedSaf.size}. Os originais da biblioteca Android foram excluídos após sua autorização."
                         scanFiles()
                     }
                 }

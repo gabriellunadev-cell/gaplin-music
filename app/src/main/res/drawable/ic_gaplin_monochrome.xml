@@ -3,18 +3,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Mesma geometria do foreground, em uma so cor: anel + play.
+         O vao de 6dp entre o triangulo e o anel mantem a leitura em mono. -->
     <path
-        android:pathData="M76,34 C70,27 62,23 53,23 C36,23 23,36 23,54 C23,71 37,85 54,85 C70,85 82,74 85,59 L85,54 L68,54"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="9"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"/>
-    <path android:pathData="M48,40 L48,68 L70,54 Z" android:fillColor="#FFFFFFFF"/>
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,22 A32,32 0 1,0 54,86 A32,32 0 1,0 54,22 Z
+            M54,32 A22,22 0 1,1 54,76 A22,22 0 1,1 54,32 Z" />
     <path
-        android:pathData="M21,43 L21,65 M29,37 L29,71"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"/>
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,38.5 L48,69.5 Q48,73 51.2,70.8 L69.2,57.2 Q72,55 69.2,52.8 L51.2,37.2 Q48,35 48,38.5 Z" />
 </vector>
