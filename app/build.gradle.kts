@@ -4,6 +4,23 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+// O Coil 3.5.0 puxa kotlin-stdlib 2.4.0, mas o compilador Kotlin do projeto
+// é o 2.2.20 e não lê metadados binários 2.4.0 ("Module was compiled with an
+// incompatible version of Kotlin"). Força a stdlib para 2.2.20, a mesma
+// versão do compilador. Um constraint simples não bastaria: o Gradle
+// escolheria a maior versão (2.4.0) entre o requisito do Coil e o
+// constraint, por isso o useVersion aqui. NÃO usar
+// -Xskip-metadata-version-check — isso só esconderia o problema.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-stdlib")) {
+            useVersion("2.2.20")
+            because("Kotlin 2.2.20 compiler cannot read kotlin-stdlib 2.4.0 metadata (pulled by Coil 3.5.0)")
+        }
+    }
+}
+
 android {
     namespace = "com.gaplin.music"
     compileSdk = 36
@@ -44,6 +61,7 @@ android {
         }
     }
 }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.00")
     implementation(composeBom)
