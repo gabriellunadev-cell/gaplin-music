@@ -82,7 +82,12 @@ chamada ao servidor.
   `0`/vazio = sem expiração), `user_info.max_connections`.
 - **EPG:** `epg_listings[]` com `title`, `start`/`stop` (texto
   `"AAAA-MM-DD HH:MM:SS"` ou `start_timestamp`/`stop_timestamp` em epoch)
-  e `description`.
+  e `description`. **Atenção (1.4.48):** o painel devolve título e
+  descrição em **base64** (ex.: `Q2Fzb3MgQXJxdWl2YWRvcw==` = "Casos
+  Arquivados") — o app decodifica em `decodeXtreamBase64` e só mostra o
+  texto decodificado; se a decodificação falhar, mostra o original. O
+  mesmo vale para nomes de categorias/streams e sinopses do VOD, quando
+  vierem codificados.
 
 Entradas sem nome ou sem `stream_id` válido são descartadas; a lista é
 deduplicada por `stream_id`.
@@ -114,8 +119,11 @@ o ExoPlayer toca os dois, mas o app usa `.ts` por ser o padrão.
   tempo) também pode recusar o stream — nesse caso, feche o canal em
   outro aparelho.
 - **O EPG é opcional.** Se o painel não devolver grade
-  (`get_short_epg` vazio ou com erro), a tela só não mostra o "Agora:" —
-  a reprodução não é afetada.
+  (`get_short_epg` vazio ou com erro), a faixa "Agora:" some e cada linha
+  de canal mostra "Sem programação no momento" — a reprodução não é
+  afetada. Quando há grade, a linha mostra o programa atual e o próximo,
+  com horário local (`10:00–11:00`); a grade é buscada só dos canais
+  visíveis na tela, com cache por canal.
 - **Listas grandes.** Painéis com milhares de canais devolvem tudo de
   uma vez; a tela usa `LazyColumn` e busca local, mas a primeira carga
   pode demorar alguns segundos em painéis muito grandes.

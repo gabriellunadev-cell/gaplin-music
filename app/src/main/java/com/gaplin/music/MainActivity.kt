@@ -252,6 +252,11 @@ class MainActivity : ComponentActivity() {
             var tvCurrentLiveStreamId by remember { mutableStateOf<Int?>(null) }
             var tvCurrentVodStreamId by remember { mutableStateOf<Int?>(null) }
             var tvNowPlayingEpg by remember { mutableStateOf<String?>(null) }
+            // EPG por canal (1.4.48): grade curta por streamId, buscada só
+            // dos canais visíveis; o mapa vazio para um canal = sem grade.
+            var tvLiveEpg by remember { mutableStateOf<Map<Int, List<XtreamEpgEntry>>>(emptyMap()) }
+            // Canais com busca de EPG em andamento (evita pedir duas vezes).
+            val tvEpgLoadingIds = remember { mutableSetOf<Int>() }
             val favoriteUris by libraryViewModel.favoriteUris.collectAsState()
             val radioFavorites by libraryViewModel.radioFavorites.collectAsState()
             val xtreamCredentials by libraryViewModel.xtreamCredentials.collectAsState()
@@ -578,6 +583,21 @@ class MainActivity : ComponentActivity() {
                 tvLoading = false
             }
 
+            // EPG por canal (1.4.48): busca a grade curta de um canal, com
+            // cache por streamId; falha ou grade vazia vira lista vazia no
+            // mapa (a linha mostra "Sem programação no momento") e nunca
+            // quebra a lista nem a reprodução.
+            fun requestLiveEpg(streamId: Int) {
+                val credentials = xtreamCredentials ?: return
+                if (streamId in tvLiveEpg || streamId in tvEpgLoadingIds) return
+                tvEpgLoadingIds += streamId
+                scope.launch {
+                    val epg = XtreamCodesRepository.getShortEpg(credentials, streamId, limit = 3)
+                    tvLiveEpg = tvLiveEpg + (streamId to epg)
+                    tvEpgLoadingIds -= streamId
+                }
+            }
+
             // Canais de TV com Xtream Codes (1.4.45, bloco 4): autentica no
             // painel do usuário, guarda as credenciais em DataStore e carrega
             // categorias e canais ao vivo + VOD. Sem credenciais, nada disso
@@ -631,6 +651,8 @@ class MainActivity : ComponentActivity() {
                 tvUserInput = ""
                 tvPasswordInput = ""
                 tvNowPlayingEpg = null
+                tvLiveEpg = emptyMap()
+                tvEpgLoadingIds.clear()
                 tvCurrentLiveStreamId = null
                 tvCurrentVodStreamId = null
             }
@@ -700,10 +722,16 @@ class MainActivity : ComponentActivity() {
                 )
                 scope.launch {
                     val epg = XtreamCodesRepository.getShortEpg(credentials, stream.streamId)
-                    val now = System.currentTimeMillis() / 1000L
-                    tvNowPlayingEpg = epg.firstOrNull {
-                        it.startEpoch in 1..now && now < it.stopEpoch
-                    }?.title ?: epg.firstOrNull()?.title
+                    tvLiveEpg = tvLiveEpg + (stream.streamId to epg)
+                    // Faixa "Agora:" (1.4.48): só aparece com programa válido
+                    // decodificado, com horário local quando houver; sem
+                    // grade, a faixa some em vez de mostrar base64 cru.
+                    val (currentEpg, _) = XtreamCodesRepository.pickCurrentAndNextEpg(epg)
+                    val entry = currentEpg ?: epg.firstOrNull()
+                    tvNowPlayingEpg = entry?.let {
+                        if (it.timeRangeLabel.isBlank()) it.title
+                        else "${it.title} • ${it.timeRangeLabel}"
+                    }
                 }
             }
 
@@ -1568,6 +1596,8 @@ class MainActivity : ComponentActivity() {
                                 currentVodStreamId = tvCurrentVodStreamId,
                                 playing = playing,
                                 nowPlayingEpg = tvNowPlayingEpg,
+                                liveEpg = tvLiveEpg,
+                                onRequestLiveEpg = ::requestLiveEpg,
                                 onConnect = { connectXtream() },
                                 onDisconnect = { disconnectXtream() },
                                 onSelectLiveCategory = { categoryId ->

@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,10 @@ enum class TvMode { LIVE, VOD }
  * busca e cartões seguem o mesmo visual Aurora da tela de Rádio. As
  * credenciais ficam SÓ no aparelho (DataStore) — a tela nunca as exibe
  * depois de conectada, só o endereço do servidor.
+ *
+ * 1.4.48: cada linha de canal mostra o programa atual e o próximo (EPG
+ * decodificado de base64, com horário local); sem grade, "Sem programação
+ * no momento". Os chips de categoria rolam até o fim sem cortar o último.
  */
 @Composable
 fun TvScreen(
@@ -107,6 +112,8 @@ fun TvScreen(
     currentVodStreamId: Int?,
     playing: Boolean,
     nowPlayingEpg: String?,
+    liveEpg: Map<Int, List<XtreamEpgEntry>> = emptyMap(),
+    onRequestLiveEpg: (Int) -> Unit = {},
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onSelectLiveCategory: (String?) -> Unit,
@@ -235,7 +242,9 @@ fun TvScreen(
         if (categories.isNotEmpty()) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 8.dp)
+                // Padding final para o último chip não ficar cortado na borda
+                // direita (1.4.48): sem ele, a rolagem para no meio do chip.
+                contentPadding = PaddingValues(end = 16.dp, bottom = 8.dp)
             ) {
                 item {
                     TvCategoryChip(
@@ -328,9 +337,26 @@ fun TvScreen(
                     )
                 }
                 items(filteredLive, key = { it.streamId }) { stream ->
+                    // EPG do canal (1.4.48): busca só dos canais visíveis,
+                    // com cache na MainActivity; grade vazia mostra
+                    // "Sem programação no momento" em vez de lixo.
+                    LaunchedEffect(stream.streamId) { onRequestLiveEpg(stream.streamId) }
+                    val epgEntries = liveEpg[stream.streamId]
+                    val (currentEpg, nextEpg) = if (epgEntries == null) null to null
+                    else XtreamCodesRepository.pickCurrentAndNextEpg(epgEntries)
+                    val epgLine = when {
+                        epgEntries == null -> null // ainda carregando: não inventa nada
+                        currentEpg != null -> formatEpgLine("Agora", currentEpg)
+                        nextEpg != null -> formatEpgLine("A seguir", nextEpg)
+                        else -> "Sem programação no momento"
+                    }
+                    val epgNextLine = if (currentEpg != null && nextEpg != null)
+                        formatEpgLine("A seguir", nextEpg) else null
                     TvStreamRow(
                         title = stream.name,
                         subtitle = categoryNameById[stream.categoryId] ?: "Ao vivo",
+                        epgLine = epgLine,
+                        epgNextLine = epgNextLine,
                         logoUrl = stream.icon,
                         isCurrent = stream.streamId == currentLiveStreamId,
                         playing = playing,
@@ -672,6 +698,12 @@ private fun TvCategoryChip(
     }
 }
 
+/** "Agora: Casos Arquivados • 10:00–11:00" (horário local, quando houver). */
+private fun formatEpgLine(prefix: String, entry: XtreamEpgEntry): String {
+    val time = entry.timeRangeLabel.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+    return "$prefix: ${entry.title}$time"
+}
+
 @Composable
 private fun TvStreamRow(
     title: String,
@@ -679,7 +711,9 @@ private fun TvStreamRow(
     logoUrl: String,
     isCurrent: Boolean,
     playing: Boolean,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    epgLine: String? = null,
+    epgNextLine: String? = null
 ) {
     Row(
         Modifier.fillMaxWidth()
@@ -746,6 +780,27 @@ private fun TvStreamRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            // Programa atual/próximo do EPG (1.4.48): só aparece quando a
+            // grade já foi carregada; sem grade, "Sem programação no momento".
+            if (epgLine != null) {
+                Text(
+                    epgLine,
+                    color = if (epgLine.startsWith("Agora:")) GaplinPalette.PrimarySoft
+                    else GaplinPalette.TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (epgNextLine != null) {
+                Text(
+                    epgNextLine,
+                    color = GaplinPalette.TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         IconButton(onClick = onPlay) {
             Icon(
