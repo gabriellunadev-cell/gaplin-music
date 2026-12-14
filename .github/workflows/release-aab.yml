@@ -1,0 +1,136 @@
+name: Android Release AAB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-aab-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Gaplin Music release AAB (unsigned)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python for embedded yt-dlp
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install Android SDK 36 platform and build tools
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          set -e
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager não encontrado em $ANDROID_HOME/cmdline-tools"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Install FFmpeg cross-compilation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake build-essential curl git libtool pkg-config texinfo yasm nasm zlib1g-dev
+
+      - name: Build FFmpeg and MP3 encoder for Android ABIs
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_API: '24'
+          FFMPEG_TAG: n7.1.1
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -n "$ANDROID_NDK_HOME"
+          chmod +x scripts/build-ffmpeg-android.sh
+          for ABI in arm64-v8a x86_64; do
+            scripts/build-ffmpeg-android.sh "$ABI"
+          done
+
+      - name: Build QuickJS-NG for Android ABIs
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          QUICKJS_VERSION="v0.17.0"
+          git clone --depth 1 --branch "$QUICKJS_VERSION" https://github.com/quickjs-ng/quickjs.git "$RUNNER_TEMP/quickjs-ng"
+          NDK="$(find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          CMAKE="$(find "$ANDROID_HOME/cmake" -type f -path '*/bin/cmake' | sort -V | tail -n 1)"
+          test -x "$CMAKE"
+          for ABI in arm64-v8a x86_64; do
+            BUILD_DIR="$RUNNER_TEMP/quickjs-build-$ABI"
+            "$CMAKE" -S "$RUNNER_TEMP/quickjs-ng" -B "$BUILD_DIR" \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$ABI" \
+              -DANDROID_PLATFORM=android-24 \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DQJS_ENABLE_INSTALL=OFF \
+              -DQJS_BUILD_EXAMPLES=OFF \
+              -DQJS_BUILD_CLI_STATIC=OFF \
+              -DQJS_BUILD_WERROR=OFF \
+              -DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384
+            "$CMAKE" --build "$BUILD_DIR" --target qjs_exe --parallel 2
+            QJS_BIN="$(find "$BUILD_DIR" -type f -name qjs -perm -111 | head -n 1)"
+            test -n "$QJS_BIN"
+            DEST="yt-dlp-runtime/src/main/jniLibs/$ABI"
+            mkdir -p "$DEST"
+            install -m 0755 "$QJS_BIN" "$DEST/libqjs.so"
+          done
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Install yt-dlp EJS Python package
+        run: |
+          python -m pip install --disable-pip-version-check "yt-dlp==2026.11.23" "yt-dlp-ejs==0.8.0" "mutagen==1.48.1"
+
+      - name: Build release AAB
+        run: gradle --no-daemon --stacktrace :app:bundleRelease
+
+      - name: Verify and stage AAB
+        run: |
+          set -euo pipefail
+          AAB="$(find app/build/outputs/bundle/release -name '*.aab' | head -n 1)"
+          test -s "$AAB"
+          cp "$AAB" gaplin-music-1.4.48-unsigned.aab
+          sha256sum gaplin-music-1.4.48-unsigned.aab | tee gaplin-music-1.4.48-unsigned.aab.sha256
+          ls -lh gaplin-music-1.4.48-unsigned.aab
+          unzip -l gaplin-music-1.4.48-unsigned.aab | head -30
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaplin-music-1.4.48-aab
+          path: |
+            gaplin-music-1.4.48-unsigned.aab
+            gaplin-music-1.4.48-unsigned.aab.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish AAB as temporary prerelease asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release delete gaplin-aab-temp --yes --cleanup-tag || true
+          gh release create gaplin-aab-temp gaplin-music-1.4.48-unsigned.aab gaplin-music-1.4.48-unsigned.aab.sha256 \
+            --prerelease --title "Gaplin Music AAB temporário" \
+            --notes "AAB não assinado para assinatura local. Apagar após baixar."
