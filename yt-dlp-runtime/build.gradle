@@ -9,6 +9,10 @@ android {
 
     defaultConfig {
         minSdk 24
+        // O Python chama LogCallback.onLog / DownloadProgressCallback por
+        // nome; sem estas regras o R8 renomeia os metodos no release e o
+        // download quebra com AttributeError 'onLog' (bug da 1.4.48).
+        consumerProguardFiles 'consumer-rules.pro'
         ndk {
             abiFilters 'arm64-v8a', 'x86_64'
         }
