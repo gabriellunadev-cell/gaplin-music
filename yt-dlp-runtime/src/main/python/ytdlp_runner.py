@@ -205,7 +205,15 @@ def _progress_hook(progress_callback):
     if progress_callback is None:
         return []
     def hook(data):
-        if progress_callback is not None and progress_callback.isCancelled():
+        # Nunca deixar a ponte Java<->Python derrubar o download: se o
+        # callback nao tiver o metodo (ex.: nome renomeado pelo R8 num
+        # build de release), segue sem cancelamento/progresso em vez de
+        # falhar a transferencia inteira.
+        try:
+            cancelled = bool(progress_callback.isCancelled())
+        except Exception:
+            cancelled = False
+        if cancelled:
             raise yt_dlp.utils.DownloadError('Download cancelled by user')
         if data.get('status') == 'downloading':
             try:
@@ -305,14 +313,25 @@ def execute_debug(url, output_template, cli_flags, log_callback=None, progress_c
     _apply_output_template(opts, output_template)
     opts['progress_hooks'] = _progress_hook(progress_callback)
     if log_callback is not None:
+        def _emit(level, message):
+            # Log e diagnostico, nunca pode matar o download. Na 1.4.48 o
+            # R8 renomeou LogCallback.onLog no release e esta chamada
+            # levantava AttributeError: 'z4' object has no attribute
+            # 'onLog', falhando 100% dos downloads. A correcao principal
+            # e o keep em proguard-rules.pro/consumer-rules.pro; este
+            # try/except e a rede de seguranca.
+            try:
+                log_callback.onLog(level, str(message))
+            except Exception:
+                pass
         class Logger:
             def debug(self, message):
                 level = 'DEBUG' if str(message).startswith('[debug]') else 'INFO'
-                log_callback.onLog(level, str(message))
+                _emit(level, message)
             def warning(self, message):
-                log_callback.onLog('WARNING', str(message))
+                _emit('WARNING', message)
             def error(self, message):
-                log_callback.onLog('ERROR', str(message))
+                _emit('ERROR', message)
         opts['logger'] = Logger()
     with yt_dlp.YoutubeDL(opts) as downloader:
         return downloader.download([url])
