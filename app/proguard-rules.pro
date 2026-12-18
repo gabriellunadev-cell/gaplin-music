@@ -31,6 +31,26 @@
 -dontwarn com.chaquo.python.**
 -keep class * extends com.chaquo.python.PyObject { *; }
 
+# --- Ponte Java <-> Python do yt-dlp (yt-dlp-runtime) ---
+# O ytdlp_runner.py chama os callbacks Java POR NOME via Chaquopy:
+# log_callback.onLog(...), progress_callback.onProgressUpdate(...) e
+# progress_callback.isCancelled(). Essas interfaces vivem em
+# dev.ffmpegkit_maintained.ytdlp, FORA de com.gaplin.music. Sem este keep o
+# R8 renomeia onLog no release e todo download falha com
+# AttributeError: 'z4' object has no attribute 'onLog' (bug da 1.4.48;
+# o debug nao minifica, por isso so quebrava no AAB/APK de release).
+# NAO remover: qualquer classe/membro acessado por nome a partir do Python
+# precisa manter o nome original.
+-keep class dev.ffmpegkit_maintained.ytdlp.** { *; }
+-keep interface dev.ffmpegkit_maintained.ytdlp.** { *; }
+-keepclassmembers class * implements dev.ffmpegkit_maintained.ytdlp.LogCallback {
+    public void onLog(java.lang.String, java.lang.String);
+}
+-keepclassmembers class * implements dev.ffmpegkit_maintained.ytdlp.DownloadProgressCallback {
+    public void onProgressUpdate(float, long, java.lang.String);
+    public boolean isCancelled();
+}
+
 # --- QuickJS (biblioteca nativa carregada por JNI) ---
 -keepclasseswithmembernames class * { native <methods>; }
 -keep class com.gaplin.music.** { *; }
