@@ -226,6 +226,106 @@ class YtDlpRunnerOptionsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.runner["_cli_to_opts"](["--retries", "0"])
 
+    def test_obfuscated_log_callback_never_breaks_download(self):
+        # Regressao 1.4.48: o R8 renomeou LogCallback.onLog no release e o
+        # logger levantava AttributeError: 'z4' object has no attribute
+        # 'onLog', falhando todo download. Log nao pode matar download.
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, opts):
+                captured.update(opts)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def download(self, urls):
+                logger = captured["logger"]
+                logger.debug("[debug] start")
+                logger.debug("info line")
+                logger.warning("careful")
+                logger.error("boom")
+                return 0
+
+        class ObfuscatedCallback:
+            # Como a classe 'z4' do AAB minificado: sem atributo onLog.
+            pass
+
+        fake = sys.modules["yt_dlp"]
+        original = fake.YoutubeDL
+        fake.YoutubeDL = FakeYoutubeDL
+        try:
+            result = self.runner["execute_debug"](
+                "https://example.invalid/watch?v=x",
+                "/tmp/%(title)s.%(ext)s",
+                [],
+                log_callback=ObfuscatedCallback(),
+            )
+        finally:
+            fake.YoutubeDL = original
+        self.assertEqual(result, 0)
+
+    def test_log_callback_receives_levels_when_present(self):
+        received = []
+
+        class FakeYoutubeDL:
+            def __init__(self, opts):
+                self.opts = opts
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def download(self, urls):
+                self.opts["logger"].warning("careful")
+                self.opts["logger"].error("boom")
+                return 0
+
+        class Callback:
+            def onLog(self, level, message):
+                received.append((level, message))
+
+        fake = sys.modules["yt_dlp"]
+        original = fake.YoutubeDL
+        fake.YoutubeDL = FakeYoutubeDL
+        try:
+            self.runner["execute_debug"](
+                "https://example.invalid/watch?v=x",
+                "/tmp/%(title)s.%(ext)s",
+                [],
+                log_callback=Callback(),
+            )
+        finally:
+            fake.YoutubeDL = original
+        self.assertEqual(received, [("WARNING", "careful"), ("ERROR", "boom")])
+
+    def test_obfuscated_progress_callback_never_breaks_download(self):
+        # Mesmo risco no hook de progresso: isCancelled/onProgressUpdate
+        # renomeados nao podem levantar dentro do download.
+        class ObfuscatedCallback:
+            pass
+
+        hooks = self.runner["_progress_hook"](ObfuscatedCallback())
+        self.assertEqual(len(hooks), 1)
+        hooks[0]({"status": "downloading", "_percent_str": " 42.0%", "eta": 3})
+
+    def test_progress_callback_cancellation_still_works(self):
+        class Callback:
+            def isCancelled(self):
+                return True
+
+            def onProgressUpdate(self, pct, eta, line):
+                raise AssertionError("nao deveria reportar progresso")
+
+        hooks = self.runner["_progress_hook"](Callback())
+        with self.assertRaises(RuntimeError):
+            hooks[0]({"status": "downloading", "_percent_str": " 1.0%"})
+
 
 if __name__ == "__main__":
     unittest.main()
