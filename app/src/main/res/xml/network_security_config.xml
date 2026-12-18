@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rádio Online (1.4.45, bloco 3): a maioria dos streams de rádio
+     brasileiros é HTTP (sem TLS) — inclusive a estação mais votada do
+     diretório, a Antena 1. O diretório Radio Browser continua sempre em
+     HTTPS; só o áudio dos streams pode ser HTTP. Sem esta permissão o
+     ExoPlayer falha em praticamente todas as estações do Brasil.
+     Nenhuma credencial ou dado pessoal trafega por essas conexões: são
+     apenas fluxos de áudio públicos. Detalhes em docs/RADIO.md. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

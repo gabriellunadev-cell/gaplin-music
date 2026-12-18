@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta do Gaplin Music — espelha GaplinPalette (GaplinDesign.kt).
+     Usada pelo tema do app (themes.xml) e por Views fora do Compose. -->
+<resources>
+    <color name="gaplin_background">#070B18</color>
+    <color name="gaplin_navigation">#0B1223</color>
+    <color name="gaplin_surface">#111C32</color>
+    <color name="gaplin_surface_raised">#192943</color>
+    <color name="gaplin_surface_high">#213451</color>
+    <color name="gaplin_outline">#293B59</color>
+    <color name="gaplin_primary">#9878FF</color>
+    <color name="gaplin_primary_deep">#6847C5</color>
+    <color name="gaplin_primary_soft">#C8B9FF</color>
+    <color name="gaplin_secondary">#5BC6D7</color>
+    <color name="gaplin_text_primary">#F5F7FC</color>
+    <color name="gaplin_text_secondary">#9AA9C2</color>
+    <color name="gaplin_aurora_cyan">#3DE5FF</color>
+    <color name="gaplin_aurora_violet">#8A62FF</color>
+    <color name="gaplin_aurora_pink">#FF62B8</color>
+</resources>

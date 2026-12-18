@@ -12,7 +12,7 @@ class AudioSpectrumCapture(
 ) : AutoCloseable {
     companion object {
         const val BAND_COUNT = 64
-        private const val TARGET_CAPTURE_RATE_MILLIHZ = 20_000
+        private const val TARGET_CAPTURE_RATE_MILLIHZ = 15_000
     }
 
     private var visualizer: Visualizer? = null

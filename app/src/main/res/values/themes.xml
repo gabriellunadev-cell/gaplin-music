@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema do Gaplin Music (1.4.42, Lote 1).
+     O app é todo escuro: o tema anterior era Theme.Material.Light.NoActionBar,
+     que vazava para splash, diálogos do sistema e Views fora do Compose.
+     O app não tem modo claro: tema escuro fixo, sem ActionBar.
+     NOTA: não usar Theme.Material3.* aqui — o projeto só tem a biblioteca
+     Compose androidx.compose.material3, que NÃO fornece o tema XML
+     Theme.Material3.DayNight.NoActionBar nem os atributos colorPrimary/
+     colorSecondary (esses vêm da biblioteca com.google.android.material,
+     que não é dependência do app). Por isso o tema pai é o tema Material
+     escuro da plataforma (android:Theme.Material.NoActionBar) e as cores
+     usam os atributos da plataforma (android:colorPrimary e
+     android:colorSecondary). -->
+<resources>
+    <style name="Theme.Gaplin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/gaplin_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorPrimary">@color/gaplin_primary</item>
+        <item name="android:colorSecondary">@color/gaplin_secondary</item>
+    </style>
+</resources>

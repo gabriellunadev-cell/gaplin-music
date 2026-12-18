@@ -3,17 +3,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#071126"/>
-    <path android:pathData="M54,8 A46,46 0,1 0,54 100 A46,46 0,1 0,54 8Z"
-        android:fillColor="#0D1B3A"/>
-    <path android:pathData="M54,14 A40,40 0,1 0,54 94 A40,40 0,1 0,54 14Z"
-        android:fillColor="#0A1430"/>
-    <path android:pathData="M8,54 A46,46 0,0 1,54 8"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#332C78"
-        android:strokeWidth="1.5"/>
-    <path android:pathData="M54,100 A46,46 0,0 0,100 54"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#174B84"
-        android:strokeWidth="1.5"/>
+    <!-- Fundo escuro profundo da identidade Aurora. -->
+    <path
+        android:fillColor="#070B18"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Brilhos aurora suaves: ciano (topo-esquerda), violeta (topo-direita),
+         rosa (base-direita). Alphas baixos para nao competir com o foreground. -->
+    <path
+        android:fillColor="#243DE5FF"
+        android:pathData="M26,-6 A30,30 0 1,0 26,54 A30,30 0 1,0 26,-6 Z" />
+    <path
+        android:fillColor="#298A62FF"
+        android:pathData="M84,-4 A22,22 0 1,0 84,40 A22,22 0 1,0 84,-4 Z" />
+    <path
+        android:fillColor="#1FFF62B8"
+        android:pathData="M86,54 A34,34 0 1,0 86,122 A34,34 0 1,0 86,54 Z" />
 </vector>

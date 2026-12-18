@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.os.CancellationSignal
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -33,10 +34,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val ManagerSurface = Color(0xFF0D1B3A)
-private val ManagerRaised = Color(0xFF17284D)
-private val ManagerAccent = Color(0xFFB67CFF)
-private val ManagerMuted = Color(0xFF8798BD)
+private val ManagerSurface = GaplinPalette.Surface
+private val ManagerRaised = GaplinPalette.SurfaceRaised
+private val ManagerAccent = GaplinPalette.PrimarySoft
+private val ManagerMuted = GaplinPalette.TextSecondary
 
 @Composable
 fun FileManagerScreen(
@@ -136,7 +137,7 @@ fun FileManagerScreen(
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = ManagerAccent,
-                    unfocusedBorderColor = Color(0xFF3B4C72),
+                    unfocusedBorderColor = GaplinPalette.Outline,
                     focusedContainerColor = ManagerSurface,
                     unfocusedContainerColor = ManagerSurface,
                     focusedTextColor = Color.White,
@@ -194,8 +195,10 @@ fun FileManagerScreen(
                 ) {
                     items(duplicates, key = { "${it.kind.name}:${it.sha256}" }) { group ->
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(ManagerSurface).padding(10.dp)
+                            Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                                .background(ManagerSurface)
+                                .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+                                .padding(11.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.ContentCopy, null, tint = ManagerAccent)
@@ -338,12 +341,17 @@ private fun ManagedFileRow(
     onToggle: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(GaplinCorners.Control)
             .background(if (selected) ManagerRaised else ManagerSurface)
-            .clickable(onClick = onToggle).padding(horizontal = 9.dp, vertical = 9.dp),
+            .border(
+                1.dp,
+                if (selected) ManagerAccent.copy(alpha = .55f) else GaplinPalette.OutlineSoft,
+                GaplinCorners.Control
+            )
+            .clickable(onClick = onToggle).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ManagedFileThumbnail(file, Modifier.size(58.dp).clip(RoundedCornerShape(11.dp)))
+        ManagedFileThumbnail(file, Modifier.size(58.dp).clip(GaplinCorners.Small))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(file.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(file.folderPath, color = ManagerMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -367,9 +375,16 @@ private fun ManagerEmptyState(title: String, subtitle: String) {
         Modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(Icons.Default.FolderOpen, null, tint = ManagerAccent, modifier = Modifier.size(38.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Box(
+            Modifier.size(62.dp).clip(RoundedCornerShape(20.dp))
+                .background(ManagerAccent.copy(alpha = .13f))
+                .border(1.dp, ManagerAccent.copy(alpha = .22f), RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.FolderOpen, null, tint = ManagerAccent, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
         Spacer(Modifier.height(5.dp))
         Text(subtitle, color = ManagerMuted, fontSize = 11.sp, lineHeight = 16.sp)
     }

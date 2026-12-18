@@ -3,29 +3,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Disco escuro para uso dentro do app (TopBrand, tv_banner). -->
     <path
-        android:pathData="M76,34 C70,27 62,23 53,23 C36,23 23,36 23,54 C23,71 37,85 54,85 C70,85 82,74 85,59 L85,54 L68,54"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#9B65FF"
-        android:strokeWidth="9"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"/>
-    <path
-        android:pathData="M48,40 L48,68 L70,54 Z"
-        android:fillColor="#F4EFFF"
-        android:strokeColor="#54C8FF"
+        android:fillColor="#10152B"
+        android:strokeColor="#3A2A6E"
         android:strokeWidth="2"
-        android:strokeLineJoin="round"/>
+        android:pathData="M54,4 C81.6,4 104,26.4 104,54 C104,81.6 81.6,104 54,104 C26.4,104 4,81.6 4,54 C4,26.4 26.4,4 54,4 Z" />
+    <!-- Anel Aurora (mesmo gradiente do launcher). -->
     <path
-        android:pathData="M21,43 L21,65 M29,37 L29,71"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#4BBEFF"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"/>
+        android:fillType="evenOdd"
+        android:pathData="M54,22 A32,32 0 1,0 54,86 A32,32 0 1,0 54,22 Z
+            M54,32 A22,22 0 1,1 54,76 A22,22 0 1,1 54,32 Z">
+        <gradient
+            android:startX="22"
+            android:startY="22"
+            android:endX="86"
+            android:endY="86"
+            android:type="linear">
+            <item android:offset="0" android:color="#3DE5FF" />
+            <item android:offset="0.5" android:color="#8A62FF" />
+            <item android:offset="1" android:color="#FF62B8" />
+        </gradient>
+    </path>
+    <!-- Play branco. -->
     <path
-        android:pathData="M77,29 C83,35 87,43 88,51"
-        android:fillColor="@android:color/transparent"
-        android:strokeColor="#39C6FF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"/>
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,38.5 L48,69.5 Q48,73 51.2,70.8 L69.2,57.2 Q72,55 69.2,52.8 L51.2,37.2 Q48,35 48,38.5 Z" />
+    <!-- Brilho branco sobre o anel. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,32.5 L71.8,36.2 L75.5,38 L71.8,39.8 L70,43.5 L68.2,39.8 L64.5,38 L68.2,36.2 Z" />
 </vector>
