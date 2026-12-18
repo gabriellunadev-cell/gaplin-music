@@ -110,18 +110,18 @@ jobs:
           set -euo pipefail
           AAB="$(find app/build/outputs/bundle/release -name '*.aab' | head -n 1)"
           test -s "$AAB"
-          cp "$AAB" gaplin-music-1.4.48-unsigned.aab
-          sha256sum gaplin-music-1.4.48-unsigned.aab | tee gaplin-music-1.4.48-unsigned.aab.sha256
-          ls -lh gaplin-music-1.4.48-unsigned.aab
-          unzip -l gaplin-music-1.4.48-unsigned.aab | head -30
+          cp "$AAB" gaplin-music-1.4.49-unsigned.aab
+          sha256sum gaplin-music-1.4.49-unsigned.aab | tee gaplin-music-1.4.49-unsigned.aab.sha256
+          ls -lh gaplin-music-1.4.49-unsigned.aab
+          unzip -l gaplin-music-1.4.49-unsigned.aab | head -30
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
         with:
-          name: gaplin-music-1.4.48-aab
+          name: gaplin-music-1.4.49-aab
           path: |
-            gaplin-music-1.4.48-unsigned.aab
-            gaplin-music-1.4.48-unsigned.aab.sha256
+            gaplin-music-1.4.49-unsigned.aab
+            gaplin-music-1.4.49-unsigned.aab.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -131,6 +131,6 @@ jobs:
         run: |
           set -euo pipefail
           gh release delete gaplin-aab-temp --yes --cleanup-tag || true
-          gh release create gaplin-aab-temp gaplin-music-1.4.48-unsigned.aab gaplin-music-1.4.48-unsigned.aab.sha256 \
+          gh release create gaplin-aab-temp gaplin-music-1.4.49-unsigned.aab gaplin-music-1.4.49-unsigned.aab.sha256 \
             --prerelease --title "Gaplin Music AAB temporário" \
             --notes "AAB não assinado para assinatura local. Apagar após baixar."
