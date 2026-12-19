@@ -79,6 +79,14 @@ class YtDlpDownloadManager(context: Context) {
     @Volatile
     private var ffmpegVersion: String = "não iniciado"
 
+    // YouTube bot-checks the web/android/ios clients ("Sign in to confirm
+    // you're not a bot") on many networks and their audio-only formats need a
+    // PO token. The tv and android_vr clients do not demand sign-in, so they
+    // are always offered as fallback; default stays first for best quality.
+    private fun youtubeExtractorArgs(): List<String> = listOf(
+        "--extractor-args", "youtube:player_client=default,tv,android_vr"
+    )
+
     fun cancelCurrentDownload() {
         activeExecution?.cancel(true)
     }
@@ -93,8 +101,11 @@ class YtDlpDownloadManager(context: Context) {
             "--retries", "2",
             "--extractor-retries", "2"
         )
-        if (isYouTubeUrl(item.url) && hasYoutubeCookies()) {
-            flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
+        if (isYouTubeUrl(item.url)) {
+            flags.addAll(youtubeExtractorArgs())
+            if (hasYoutubeCookies()) {
+                flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
+            }
         }
 
         val result = try {
@@ -539,8 +550,13 @@ class YtDlpDownloadManager(context: Context) {
                 .addOption("--embed-metadata")
                 .addOption("--convert-thumbnails", "jpg")
 
-            if (isYouTubeUrl(item.url) && hasYoutubeCookies()) {
-                request.addOption("--cookies", youtubeCookiesFile.absolutePath)
+            if (isYouTubeUrl(item.url)) {
+                youtubeExtractorArgs().chunked(2).forEach { (name, value) ->
+                    request.addOption(name, value)
+                }
+                if (hasYoutubeCookies()) {
+                    request.addOption("--cookies", youtubeCookiesFile.absolutePath)
+                }
             }
 
             if (item.kind == RemoteMediaKind.VIDEO) {
@@ -740,8 +756,11 @@ class YtDlpDownloadManager(context: Context) {
 
     private fun validateMedia(item: RemoteMediaResult, audioOnly: Boolean, videoHeight: Int): org.json.JSONObject {
         val flags = mutableListOf("--retries", "2", "--extractor-retries", "2")
-        if (isYouTubeUrl(item.url) && hasYoutubeCookies()) {
-            flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
+        if (isYouTubeUrl(item.url)) {
+            flags.addAll(youtubeExtractorArgs())
+            if (hasYoutubeCookies()) {
+                flags.addAll(listOf("--cookies", youtubeCookiesFile.absolutePath))
+            }
         }
 
         val cacheKey = "${item.url}|$audioOnly|$videoHeight"
