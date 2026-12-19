@@ -13,7 +13,7 @@ class DownloadFormatPolicyTest {
 
     @Test
     fun audioSelectionUsesAudioOnlyStreams() {
-        assertEquals("bestaudio", DownloadFormatPolicy.selector(audioOnly = true))
+        assertEquals("bestaudio/best", DownloadFormatPolicy.selector(audioOnly = true))
     }
 
     @Test
