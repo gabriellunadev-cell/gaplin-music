@@ -84,6 +84,22 @@ private data class PendingDownloadChoice(
     val batchItems: List<RemoteMediaResult> = emptyList()
 )
 
+/** Confirmação de baixar de novo algo que já está no aparelho (Gabriel, 2026-12-23). */
+private data class PendingRedownload(
+    val item: RemoteMediaResult,
+    val audioOnly: Boolean,
+    val videoHeight: Int,
+    val audioFormat: String
+)
+
+private data class PendingBatchRedownload(
+    val items: List<RemoteMediaResult>,
+    val alreadyDownloaded: List<RemoteMediaResult>,
+    val audioOnly: Boolean,
+    val videoHeight: Int,
+    val audioFormat: String
+)
+
 /**
  * Memoria em processo da busca de Downloads. A troca de aba tira esta tela da
  * composicao (a MainActivity troca de tela com `when`), entao `remember` e
@@ -175,6 +191,8 @@ fun DownloadsScreen(
     var previewPlaying by rememberSaveable { mutableStateOf(false) }
     var remotePlaybackPlaying by remember { mutableStateOf(false) }
     var pendingDownloadChoice by remember { mutableStateOf<PendingDownloadChoice?>(null) }
+    var pendingRedownload by remember { mutableStateOf<PendingRedownload?>(null) }
+    var pendingBatchRedownload by remember { mutableStateOf<PendingBatchRedownload?>(null) }
     var selectedVideoHeight by rememberSaveable { mutableIntStateOf(1080) }
     var selectedAudioFormat by rememberSaveable { mutableStateOf("mp3") }
     var results by remember { mutableStateOf(DownloadsSearchMemory.results) }
@@ -314,15 +332,33 @@ fun DownloadsScreen(
         items: List<RemoteMediaResult>,
         audioOnly: Boolean,
         videoHeight: Int = selectedVideoHeight,
-        audioFormat: String = selectedAudioFormat
+        audioFormat: String = selectedAudioFormat,
+        forceRedownload: Boolean = false
     ) {
         if (!engineReady) {
             downloadMessage = engineError ?: "O motor de downloads ainda está iniciando."
             return
         }
+        val uniqueItems = DownloadBatchPolicy.orderedUnique(items)
+        // Já baixados no lote: avisa e pede confirmação antes de baixar de
+        // novo (Gabriel, 2026-12-23), em vez de ignorar em silêncio.
+        if (!forceRedownload) {
+            val already = DownloadDuplicatePolicy.alreadyDownloadedItems(
+                downloaded.map { it.fileName }, uniqueItems
+            )
+            if (already.isNotEmpty()) {
+                pendingBatchRedownload = PendingBatchRedownload(
+                    items = uniqueItems,
+                    alreadyDownloaded = already,
+                    audioOnly = audioOnly,
+                    videoHeight = videoHeight,
+                    audioFormat = audioFormat
+                )
+                return
+            }
+        }
         var queued = 0
         var skipped = 0
-        val uniqueItems = DownloadBatchPolicy.orderedUnique(items)
         uniqueItems.forEach { item ->
             val duplicate = tasks.any { task ->
                 task.source.url == item.url &&
@@ -330,7 +366,10 @@ fun DownloadsScreen(
                     (audioOnly && task.audioFormat == audioFormat || !audioOnly && task.videoHeight == videoHeight) &&
                     task.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
             }
-            val alreadyDownloaded = downloaded.any { it.fileName.contains("[${item.id}]") }
+            val alreadyDownloaded = !forceRedownload &&
+                DownloadDuplicatePolicy.isAlreadyDownloaded(
+                    downloaded.map { it.fileName }, item.id, item.url
+                )
             if (duplicate || alreadyDownloaded) {
                 skipped += 1
             } else {
@@ -435,7 +474,8 @@ fun DownloadsScreen(
         item: RemoteMediaResult,
         audioOnly: Boolean,
         videoHeight: Int = selectedVideoHeight,
-        audioFormat: String = selectedAudioFormat
+        audioFormat: String = selectedAudioFormat,
+        forceRedownload: Boolean = false
     ) {
         if (!engineReady) {
             downloadMessage = engineError ?: "O motor de downloads ainda está iniciando."
@@ -446,25 +486,33 @@ fun DownloadsScreen(
             return
         }
 
+        // O arquivo baixado segue no MediaStore mesmo depois de "Limpar histórico",
+        // que apaga só os metadados das tarefas. Se já está no aparelho,
+        // avisa e pede confirmação antes de baixar de novo (Gabriel,
+        // 2026-12-23): cancelar mantém o arquivo, confirmar baixa outra vez.
+        val alreadyDownloaded = DownloadDuplicatePolicy.isAlreadyDownloaded(
+            downloaded.map { it.fileName }, item.id, item.url
+        )
+        if (alreadyDownloaded && !forceRedownload) {
+            pendingRedownload = PendingRedownload(item, audioOnly, videoHeight, audioFormat)
+            return
+        }
+
         val duplicate = tasks.any { task ->
             task.source.url == item.url &&
                 task.audioOnly == audioOnly &&
                 (audioOnly && task.audioFormat == audioFormat || !audioOnly && task.videoHeight == videoHeight) &&
-                task.status in setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
+                task.status in if (forceRedownload) {
+                    // Baixar de novo confirmado: só barra se já estiver
+                    // baixando agora; tarefa concluída antiga não bloqueia.
+                    setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando")
+                } else {
+                    setOf("Na fila", "Cancelando", "Verificando", "Preparando", "Baixando", "Concluído")
+                }
         }
         if (duplicate) {
             downloadMessage = "Este conteúdo já está na fila ou foi baixado."
             selectedSection = "Fila"
-            return
-        }
-
-        // O arquivo baixado segue no MediaStore mesmo depois de "Limpar histórico",
-        // que apaga só os metadados das tarefas; sem esta checagem o mesmo
-        // conteúdo seria baixado de novo e geraria um arquivo duplicado.
-        val alreadyDownloaded = downloaded.any { it.fileName.contains("[${item.id}]") }
-        if (alreadyDownloaded) {
-            downloadMessage = "Este conteúdo já foi baixado e está na lista de concluídos."
-            selectedSection = "Concluídos"
             return
         }
 
@@ -1122,6 +1170,93 @@ fun DownloadsScreen(
             dismissButton = {
                 TextButton(onClick = { pendingDownloadChoice = null }) {
                     Text(stringResource(R.string.downloads_cancel), color = DownloadMuted)
+                }
+            }
+        )
+    }
+
+    pendingRedownload?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { pendingRedownload = null },
+            containerColor = DownloadCard,
+            titleContentColor = Color.White,
+            textContentColor = DownloadMuted,
+            title = { Text("Já baixado", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "\"${pending.item.title}\" já está baixado neste aparelho. " +
+                        "Tem certeza de que quer baixar novamente?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingRedownload = null
+                        startDownload(
+                            item = pending.item,
+                            audioOnly = pending.audioOnly,
+                            videoHeight = pending.videoHeight,
+                            audioFormat = pending.audioFormat,
+                            forceRedownload = true
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep)
+                ) { Text("Baixar novamente") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRedownload = null }) {
+                    Text("Cancelar", color = DownloadMuted)
+                }
+            }
+        )
+    }
+
+    pendingBatchRedownload?.let { pending ->
+        val newItems = pending.items - pending.alreadyDownloaded.toSet()
+        AlertDialog(
+            onDismissRequest = { pendingBatchRedownload = null },
+            containerColor = DownloadCard,
+            titleContentColor = Color.White,
+            textContentColor = DownloadMuted,
+            title = { Text("Alguns já estão baixados", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "${pending.alreadyDownloaded.size} de ${pending.items.size} conteúdos " +
+                        "já estão baixados neste aparelho. Tem certeza de que quer " +
+                        "baixar esses novamente, ou prefere baixar só os novos?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingBatchRedownload = null
+                        startBatchDownload(
+                            items = pending.items,
+                            audioOnly = pending.audioOnly,
+                            videoHeight = pending.videoHeight,
+                            audioFormat = pending.audioFormat,
+                            forceRedownload = true
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DownloadAccentDeep)
+                ) { Text("Baixar todos novamente") }
+            },
+            dismissButton = {
+                Row {
+                    if (newItems.isNotEmpty()) {
+                        TextButton(onClick = {
+                            pendingBatchRedownload = null
+                            startBatchDownload(
+                                items = newItems,
+                                audioOnly = pending.audioOnly,
+                                videoHeight = pending.videoHeight,
+                                audioFormat = pending.audioFormat
+                            )
+                        }) { Text("Só os novos", color = DownloadAccent) }
+                    }
+                    TextButton(onClick = { pendingBatchRedownload = null }) {
+                        Text("Cancelar", color = DownloadMuted)
+                    }
                 }
             }
         )
