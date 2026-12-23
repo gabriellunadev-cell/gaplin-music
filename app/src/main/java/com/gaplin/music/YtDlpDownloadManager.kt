@@ -83,8 +83,10 @@ class YtDlpDownloadManager(context: Context) {
     // you're not a bot") on many networks and their audio-only formats need a
     // PO token. The tv and android_vr clients do not demand sign-in, so they
     // are always offered as fallback; default stays first for best quality.
-    private fun youtubeExtractorArgs(): List<String> = listOf(
-        "--extractor-args", "youtube:player_client=default,tv,android_vr"
+    private fun youtubeExtractorArgs(
+        clients: String = YoutubeClientFallbackPolicy.clientAttempts.first()
+    ): List<String> = listOf(
+        "--extractor-args", "youtube:player_client=$clients"
     )
 
     fun cancelCurrentDownload() {
@@ -108,11 +110,37 @@ class YtDlpDownloadManager(context: Context) {
             }
         }
 
-        val result = try {
-            org.json.JSONObject(YtDlp.resolveStream(item.url, flags.toTypedArray()))
-        } catch (error: Exception) {
-            val detail = error.cause?.message ?: error.message ?: "A fonte não liberou um fluxo de vídeo."
-            throw IllegalStateException(detail.lineSequence().lastOrNull()?.take(240) ?: detail, error)
+        val result = run {
+            val attempts = if (isYouTubeUrl(item.url)) {
+                YoutubeClientFallbackPolicy.clientAttempts
+            } else {
+                listOf<String?>(null)
+            }
+            var lastError: Exception? = null
+            var resolved: org.json.JSONObject? = null
+            for ((index, clients) in attempts.withIndex()) {
+                val attemptFlags = flags.toMutableList()
+                if (clients != null) {
+                    // flags já traz a primeira tentativa; troca só o valor.
+                    val argsIndex = attemptFlags.indexOfFirst { it.startsWith("youtube:player_client=") }
+                    if (argsIndex >= 0) attemptFlags[argsIndex] = "youtube:player_client=$clients"
+                }
+                try {
+                    resolved = org.json.JSONObject(YtDlp.resolveStream(item.url, attemptFlags.toTypedArray()))
+                    break
+                } catch (error: Exception) {
+                    lastError = error
+                    val raw = (error.cause?.message ?: error.message).orEmpty()
+                    if (index == attempts.lastIndex ||
+                        !YoutubeClientFallbackPolicy.shouldTryNextClient(raw)
+                    ) break
+                }
+            }
+            resolved ?: run {
+                val error = lastError ?: IllegalStateException("A fonte não liberou um fluxo de vídeo.")
+                val detail = error.cause?.message ?: error.message ?: "A fonte não liberou um fluxo de vídeo."
+                throw IllegalStateException(detail.lineSequence().lastOrNull()?.take(240) ?: detail, error)
+            }
         }
 
         val streamUrl = result.optString("url")
@@ -509,21 +537,39 @@ class YtDlpDownloadManager(context: Context) {
         // A completed transfer removes this directory; different qualities/formats
         // use different workspaces and cannot corrupt one another.
         val transferKey = DownloadResumePolicy.transferKey(item.url, audioOnly, videoHeight, safeAudioFormat)
-        val jobDirectory = File(tempDirectory, transferKey).apply {
-            if (!exists() && !mkdirs() || !isDirectory) {
-                throw IllegalStateException("Não foi possível preparar a pasta temporária do download.")
-            }
+        val format = DownloadFormatPolicy.selector(audioOnly, videoHeight)
+        val clientAttempts: List<String?> = if (isYouTubeUrl(item.url)) {
+            YoutubeClientFallbackPolicy.clientAttempts
+        } else {
+            listOf(null)
         }
 
-        val outputTemplate = File(
+        // Cadeia de clientes (YoutubeClientFallbackPolicy): se a tentativa
+        // cair em bot-check/PO token/403/formato, tenta o próximo conjunto
+        // na mesma tarefa antes de declarar falha. Cada tentativa usa pasta
+        // própria para o .part de um formato não contaminar o outro; a
+        // primeira mantém a pasta histórica de resume.
+        var lastFailure: IllegalStateException? = null
+        for ((attemptIndex, clients) in clientAttempts.withIndex()) {
+            if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
+                throw CancellationException("Download cancelado.")
+            }
+            if (attemptIndex > 0) onStage("Tentando rota alternativa")
+            val jobDirectory = File(
+                tempDirectory,
+                if (attemptIndex == 0) transferKey else "$transferKey-alt$attemptIndex"
+            ).apply {
+                if (!exists() && !mkdirs() || !isDirectory) {
+                    throw IllegalStateException("Não foi possível preparar a pasta temporária do download.")
+                }
+            }
+            val outputTemplate = File(
                 jobDirectory,
                 "%(title).120B [%(id)s].%(ext)s"
             ).absolutePath
 
             // The packaged FFmpeg includes MP4 and Matroska muxers. Download separate
             // video/audio streams and merge them into a mobile-friendly MP4 container.
-            val format = DownloadFormatPolicy.selector(audioOnly, videoHeight)
-
             val request = YtDlpRequest(item.url)
                 .setOutputTemplate(outputTemplate)
                 .addOption("-f", format)
@@ -550,8 +596,8 @@ class YtDlpDownloadManager(context: Context) {
                 .addOption("--embed-metadata")
                 .addOption("--convert-thumbnails", "jpg")
 
-            if (isYouTubeUrl(item.url)) {
-                youtubeExtractorArgs().chunked(2).forEach { (name, value) ->
+            if (clients != null) {
+                youtubeExtractorArgs(clients).chunked(2).forEach { (name, value) ->
                     request.addOption(name, value)
                 }
                 if (hasYoutubeCookies()) {
@@ -600,10 +646,17 @@ class YtDlpDownloadManager(context: Context) {
                 ) {
                     throw CancellationException("Download cancelado.")
                 }
-                throw IllegalStateException(
+                val raw = diagnostics.joinToString(" ") + " " + cause.message.orEmpty()
+                lastFailure = IllegalStateException(
                     buildDownloadError(cause.message, diagnostics),
                     cause
                 )
+                if (attemptIndex < clientAttempts.lastIndex &&
+                    YoutubeClientFallbackPolicy.shouldTryNextClient(raw)
+                ) {
+                    continue
+                }
+                throw lastFailure
             } finally {
                 if (activeExecution === execution) activeExecution = null
             }
@@ -613,12 +666,19 @@ class YtDlpDownloadManager(context: Context) {
             }
 
             if (!response.isSuccess) {
-                throw IllegalStateException(
+                val raw = diagnostics.joinToString(" ")
+                lastFailure = IllegalStateException(
                     buildDownloadError(
                         diagnostics.lastOrNull() ?: "Código de saída ${response.exitCode}.",
                         diagnostics
                     )
                 )
+                if (attemptIndex < clientAttempts.lastIndex &&
+                    YoutubeClientFallbackPolicy.shouldTryNextClient(raw)
+                ) {
+                    continue
+                }
+                throw lastFailure
             }
 
             val completedFiles = jobDirectory.listFiles()
@@ -645,8 +705,10 @@ class YtDlpDownloadManager(context: Context) {
 
             val publishedFiles = completedFiles.map { file -> publish(file, audioOnly) }
             // Only remove resumable fragments after every output has been published.
-        jobDirectory.deleteRecursively()
-        publishedFiles
+            jobDirectory.deleteRecursively()
+            return@withContext publishedFiles
+        }
+        throw lastFailure ?: IllegalStateException("Falha desconhecida no motor yt-dlp.")
     }
 
     private fun publish(source: File, audioOnly: Boolean): DownloadedMedia {
@@ -767,15 +829,48 @@ class YtDlpDownloadManager(context: Context) {
         val cachedSummary = synchronized(validationCacheLock) { validationCache[cacheKey] }
             ?.takeIf { System.currentTimeMillis() - it.first < VALIDATION_CACHE_TTL_MS }
             ?.second?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
-        val summary = cachedSummary ?: try {
-            org.json.JSONObject(YtDlp.inspectMedia(item.url, flags.toTypedArray())).also { fresh ->
-                synchronized(validationCacheLock) {
-                    validationCache[cacheKey] = System.currentTimeMillis() to fresh.toString()
+        val summary = cachedSummary ?: run {
+            // Mesma cadeia de clientes do download: a validação não pode
+            // barrar por bot-check/PO token um conteúdo que o android_vr
+            // entregaria.
+            val attempts: List<String?> = if (isYouTubeUrl(item.url)) {
+                YoutubeClientFallbackPolicy.clientAttempts
+            } else {
+                listOf(null)
+            }
+            var lastError: Exception? = null
+            var inspected: org.json.JSONObject? = null
+            for ((index, clients) in attempts.withIndex()) {
+                val attemptFlags = flags.toMutableList()
+                if (clients != null) {
+                    val argsIndex = attemptFlags.indexOfFirst { it.startsWith("youtube:player_client=") }
+                    if (argsIndex >= 0) attemptFlags[argsIndex] = "youtube:player_client=$clients"
+                }
+                try {
+                    inspected = org.json.JSONObject(
+                        YtDlp.inspectMedia(item.url, attemptFlags.toTypedArray())
+                    )
+                    break
+                } catch (error: Exception) {
+                    lastError = error
+                    val raw = (error.cause?.message ?: error.message).orEmpty()
+                    if (index == attempts.lastIndex ||
+                        !YoutubeClientFallbackPolicy.shouldTryNextClient(raw)
+                    ) break
                 }
             }
-        } catch (error: Exception) {
-            val raw = error.cause?.message ?: error.message ?: "Falha ao consultar a fonte."
-            throw IllegalStateException(buildDownloadError(raw, listOf("ERROR: " + sanitizeDiagnostic(raw))), error)
+            val fresh = inspected ?: run {
+                val error = lastError ?: IllegalStateException("Falha ao consultar a fonte.")
+                val raw = error.cause?.message ?: error.message ?: "Falha ao consultar a fonte."
+                throw IllegalStateException(
+                    buildDownloadError(raw, listOf("ERROR: " + sanitizeDiagnostic(raw))),
+                    error
+                )
+            }
+            synchronized(validationCacheLock) {
+                validationCache[cacheKey] = System.currentTimeMillis() to fresh.toString()
+            }
+            fresh
         }
 
         if (summary.optBoolean("is_playlist")) {
