@@ -656,7 +656,7 @@ class YtDlpDownloadManager(context: Context) {
                 ) {
                     continue
                 }
-                throw lastFailure
+                throw lastFailure ?: IllegalStateException("Falha desconhecida no motor yt-dlp.")
             } finally {
                 if (activeExecution === execution) activeExecution = null
             }
@@ -678,7 +678,7 @@ class YtDlpDownloadManager(context: Context) {
                 ) {
                     continue
                 }
-                throw lastFailure
+                throw lastFailure ?: IllegalStateException("Falha desconhecida no motor yt-dlp.")
             }
 
             val completedFiles = jobDirectory.listFiles()
