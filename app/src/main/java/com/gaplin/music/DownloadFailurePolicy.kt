@@ -23,6 +23,15 @@ internal object DownloadFailurePolicy {
             return "A fonte informou que este vídeo não está disponível para esta sessão. Ele pode ter sido removido, tornado privado ou restringido por região. Escolha outro resultado ou confirme o acesso no site oficial."
         }
 
+        // Bot-check não é falta de login: vídeo público barrado por
+        // anti-robô ("Sign in to confirm you're not a bot") caía na
+        // mensagem de cookies abaixo e mandava o usuário importar sessão
+        // sem necessidade. A cadeia de clientes alternativos já foi
+        // tentada antes de esta mensagem aparecer.
+        if ("not a bot" in value) {
+            return "O YouTube pediu uma verificação anti-robô para esta rede/sessão e recusou o download, mesmo após as rotas alternativas do Gaplin. Tente de novo mais tarde ou em outra rede (Wi-Fi/dados móveis). Cookies só ajudam se a sua conta tiver acesso ao vídeo."
+        }
+
         if ("members-only" in value || "sign in to confirm" in value ||
             "age-restricted" in value || "confirm your age" in value ||
             "private video" in value
