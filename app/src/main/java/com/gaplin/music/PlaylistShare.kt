@@ -112,19 +112,26 @@ data class SharedPlaylistImportReport(
  * [SharedPlaylistImportReport.failed] para a tela mostrar "não foi possível
  * baixar". Links repetidos na mesma playlist baixam uma só vez.
  */
-fun enqueueSharedPlaylistItems(
+suspend fun enqueueSharedPlaylistItems(
     context: Context,
     shared: SharedPlaylist
 ): SharedPlaylistImportReport {
     var queued = 0
     val failed = mutableListOf<String>()
     val seenUrls = mutableSetOf<String>()
+    // Mesma fonte de verdade da aba Downloads: item que já está no aparelho
+    // não baixa de novo em silêncio na importação; entra no relatório.
+    val downloadedFileNames = runCatching {
+        DownloadManagerProvider.get(context).listDownloaded().map { it.fileName }
+    }.getOrDefault(emptyList())
     shared.items.forEach { item ->
         val url = item.downloadUrl.trim()
         when {
             url.isBlank() -> failed.add("${item.title} — sem link para baixar")
             !url.startsWith("https://") -> failed.add("${item.title} — link inválido (precisa começar com https://)")
             !seenUrls.add(url) -> failed.add("${item.title} — link repetido nesta playlist")
+            DownloadDuplicatePolicy.isAlreadyDownloaded(downloadedFileNames, "", url) ->
+                failed.add("${item.title} — já estava baixado neste aparelho, não baixou de novo")
             else -> {
                 val result = RemoteMediaResult(
                     id = "shared-" + url.hashCode().toUInt().toString(),
