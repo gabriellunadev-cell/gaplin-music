@@ -387,10 +387,10 @@ fun DownloadsScreen(
         }
         selectedDownloadItems = emptyMap()
         selectionMode = false
-        selectedResult = null
-        collectionParent = null
-        previewPlaying = false
-        selectedSection = "Fila"
+        // Gabriel (2026-12-24): baixar nao muda de tela. Fica na pesquisa/
+        // detalhe onde estava, para baixar varios seguidos; o feedback e a
+        // faixa leve com acao opcional "Ver downloads".
+        selectedSection = DownloadNavigationPolicy.sectionAfterDownloadStart(selectedSection)
         downloadMessage = when {
             queued == 0 -> "Nenhum conteúdo novo foi adicionado. Confira duplicados e falhas."
             skipped > 0 -> "$queued conteúdo(s) adicionado(s) à fila; $skipped ignorado(s) por duplicidade ou falha."
@@ -512,7 +512,6 @@ fun DownloadsScreen(
         }
         if (duplicate) {
             downloadMessage = "Este conteúdo já está na fila ou foi baixado."
-            selectedSection = "Fila"
             return
         }
 
@@ -525,9 +524,10 @@ fun DownloadsScreen(
                 audioFormat = audioFormat
             )
         }.onSuccess {
-            selectedResult = null
-            selectedSection = "Fila"
-            downloadMessage = null
+            // Gabriel (2026-12-24): continua na tela de pesquisa/conteudo
+            // onde estava; so o feedback leve aparece, sem trocar de tela.
+            selectedSection = DownloadNavigationPolicy.sectionAfterDownloadStart(selectedSection)
+            downloadMessage = DownloadNavigationPolicy.startedMessage(item.title)
         }.onFailure { error ->
             downloadMessage = error.message ?: "Não foi possível adicionar à fila."
         }
@@ -1051,22 +1051,44 @@ fun DownloadsScreen(
             }
         }
 
-        item(key = "message") {
-            if (downloadMessage != null) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .background(DownloadCardRaised).padding(11.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val success = downloadMessage!!.contains("concluído", true) || downloadMessage!!.contains("adicionados", true)
-                    Icon(
-                        if (success) Icons.Default.CheckCircle else Icons.Default.Info,
-                        if (success) "Download concluído" else "Informações",
-                        tint = if (success) DownloadGreen else DownloadAccent
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(downloadMessage!!, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { downloadMessage = null }) { Text(stringResource(R.string.downloads_ok), color = DownloadAccent) }
+    }
+
+    // Feedback leve do download (Gabriel, 2026-12-24): faixa fixa embaixo,
+    // sobre a tela atual, sem tirar o usuario da pesquisa/conteudo.
+    // Some sozinha; "Ver downloads" e opcional, so vai quem tocar.
+    downloadMessage?.let { message ->
+        LaunchedEffect(message) {
+            kotlinx.coroutines.delay(4_000)
+            if (downloadMessage == message) downloadMessage = null
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DownloadCardRaised)
+                    .border(1.dp, DownloadAccent.copy(alpha = .45f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val success = message.contains("concluído", true) ||
+                    message.contains("adicionado", true) ||
+                    message.contains("iniciado", true)
+                Icon(
+                    if (success) Icons.Default.CheckCircle else Icons.Default.Info,
+                    if (success) "Download iniciado" else "Informações",
+                    tint = if (success) DownloadGreen else DownloadAccent
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(message, color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    downloadMessage = null
+                    selectedResult = null
+                    collectionParent = null
+                    previewPlaying = false
+                    selectedSection = "Fila"
+                }) { Text("Ver downloads", color = DownloadAccent, fontSize = 11.sp) }
+                IconButton(onClick = { downloadMessage = null }) {
+                    Icon(Icons.Default.Close, "Fechar aviso", tint = DownloadMuted, modifier = Modifier.size(16.dp))
                 }
             }
         }
