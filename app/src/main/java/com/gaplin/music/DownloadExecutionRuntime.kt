@@ -35,6 +35,8 @@ internal object DownloadExecutionRuntime {
     const val UNIQUE_QUEUE = "gaplin-download-queue"
     private const val PREFS = "gaplin_download_queue"
     private const val TASK_PREFIX = "task_"
+    private const val KEY_LANE_SEQUENCE = "lane_sequence"
+    private val enqueueLock = Any()
 
     private const val KEY_URL = "url"
     private const val KEY_ID = "media_id"
@@ -88,8 +90,21 @@ internal object DownloadExecutionRuntime {
         }
 
         try {
+            // 2 vias paralelas (DownloadQueuePolicy): alterna a via a cada
+            // item novo com um contador persistido, para a distribuicao
+            // sobreviver ao processo. Itens antigos na cadeia unica
+            // terminam nela; os novos ja entram nas vias.
+            val sequence = synchronized(enqueueLock) {
+                val next = prefs.getLong(KEY_LANE_SEQUENCE, 0L)
+                prefs.edit().putLong(KEY_LANE_SEQUENCE, next + 1).apply()
+                next
+            }
             WorkManager.getInstance(appContext)
-                .beginUniqueWork(UNIQUE_QUEUE, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+                .beginUniqueWork(
+                    DownloadQueuePolicy.queueName(sequence),
+                    ExistingWorkPolicy.APPEND_OR_REPLACE,
+                    request
+                )
                 .enqueue()
         } catch (error: Exception) {
             prefs.edit().remove(metadataKey).apply()
@@ -194,8 +209,8 @@ internal object DownloadExecutionRuntime {
      * cancelamento continua sendo esta flag, que o Worker verifica no inicio do
      * `doWork`, depois da validacao, durante a transferencia (hook de progresso)
      * e depois dela; um item na fila devolve o resultado de cancelado assim que
-     * chega a vez dele, sem afetar os demais. Reestruturar o enqueue para um
-     * unique work por item (sem cadeia) e trabalho de fundacao, fora deste lote.
+     * chega a vez dele, sem afetar os demais. Desde a 1.4.52 sao 2 cadeias
+     * (vias) em paralelo, com a mesma mecanica de cancelamento por via.
      */
     fun requestCancel(context: Context, workId: String) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
