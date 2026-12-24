@@ -17,9 +17,20 @@ internal object DownloadFormatPolicy {
         "m4a" to "M4A (AAC)"
     )
 
-    fun selector(audioOnly: Boolean, videoHeight: Int = 1080): String {
+    // Velocidade (1.4.52): fragmentos DASH em paralelo e leitura HTTP em
+    // blocos grandes. O bloco de 10 MB evita o estrangulamento que o
+    // YouTube aplica a downloads progressivos (android_vr) lidos de uma vez.
+    const val concurrentFragments = 4
+    const val httpChunkSize = "10M"
+    const val bufferSize = "64K"
+
+    fun selector(audioOnly: Boolean, videoHeight: Int = 1080, audioFormat: String = "mp3"): String {
         return if (audioOnly) {
-            "bestaudio/best"
+            // M4A: prefere a fonte AAC nativa (formato 140). Quando a fonte
+            // ja e AAC, o FFmpegExtractAudio so remuxa (copy), sem
+            // re-encodar — medido ~22x mais rapido que transcodificar.
+            // MP3 sempre transcodifica; mantem bestaudio (opus) + V0.
+            if (audioFormat == "m4a") "bestaudio[ext=m4a]/bestaudio/best" else "bestaudio/best"
         } else {
             val height = videoHeight.coerceIn(144, 4320)
             "bestvideo[height<=${height}][vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[height<=${height}][vcodec^=avc1]/best[height<=${height}][ext=mp4]/best[height<=${height}]"
