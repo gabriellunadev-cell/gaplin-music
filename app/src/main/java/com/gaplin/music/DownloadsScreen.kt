@@ -1027,7 +1027,7 @@ fun DownloadsScreen(
                             onCancel = {
                                 DownloadExecutionRuntime.requestCancel(context, task.id)
                                 if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
-                                    manager.cancelCurrentDownload()
+                                    manager.cancelDownload(task.id)
                                 }
                             }
                         )
