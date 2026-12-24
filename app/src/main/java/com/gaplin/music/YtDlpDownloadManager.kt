@@ -46,8 +46,11 @@ class YtDlpDownloadManager(context: Context) {
     @Volatile
     private var initialized = false
 
-    @Volatile
-    private var activeExecution: Future<*>? = null
+    // Fila com 2 downloads simultaneos (1.4.52): cada execucao registra o
+    // seu Future pelo executionId para o cancelamento atingir so o item
+    // certo, sem derrubar o outro download em andamento.
+    private val activeExecutions =
+        java.util.concurrent.ConcurrentHashMap<String, Future<*>>()
 
     // Cache da validacao: inspectMedia roda extract_info na fonte, que e lento
     // e pode ser limitado pelo YouTube; uma segunda tentativa do mesmo conteudo
@@ -89,8 +92,12 @@ class YtDlpDownloadManager(context: Context) {
         "--extractor-args", "youtube:player_client=$clients"
     )
 
+    fun cancelDownload(executionId: String) {
+        activeExecutions[executionId]?.cancel(true)
+    }
+
     fun cancelCurrentDownload() {
-        activeExecution?.cancel(true)
+        activeExecutions.values.forEach { it.cancel(true) }
     }
 
     suspend fun resolvePreviewStream(item: RemoteMediaResult): RemotePlaybackStream = withContext(Dispatchers.IO) {
@@ -523,10 +530,18 @@ class YtDlpDownloadManager(context: Context) {
         if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
             throw CancellationException("Download cancelado.")
         }
-        onStage("Validando disponibilidade")
         val safeAudioFormat = DownloadFormatPolicy.validateAudioFormat(audioFormat)
-        val mediaSummary = validateMedia(item, audioOnly, videoHeight)
-        requireFreeSpace(audioOnly, videoHeight, mediaSummary)
+        // Velocidade (1.4.52): item individual vindo da busca/link ja foi
+        // resolvido; validar aqui rodava extract_info completo (com desafio
+        // JS) e o download extraia tudo de novo — extracao dobrada a cada
+        // musica. Playlist continua validando (contagem/tamanho do lote) e
+        // o proprio download reporta indisponibilidade com a mesma cadeia
+        // de clientes e mensagens de erro.
+        if (item.kind == RemoteMediaKind.PLAYLIST) {
+            onStage("Validando disponibilidade")
+            val mediaSummary = validateMedia(item, audioOnly, videoHeight)
+            requireFreeSpace(audioOnly, videoHeight, mediaSummary)
+        }
         if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
             throw CancellationException("Download cancelado.")
         }
@@ -537,7 +552,7 @@ class YtDlpDownloadManager(context: Context) {
         // A completed transfer removes this directory; different qualities/formats
         // use different workspaces and cannot corrupt one another.
         val transferKey = DownloadResumePolicy.transferKey(item.url, audioOnly, videoHeight, safeAudioFormat)
-        val format = DownloadFormatPolicy.selector(audioOnly, videoHeight)
+        val format = DownloadFormatPolicy.selector(audioOnly, videoHeight, safeAudioFormat)
         val clientAttempts: List<String?> = if (isYouTubeUrl(item.url)) {
             YoutubeClientFallbackPolicy.clientAttempts
         } else {
@@ -578,7 +593,12 @@ class YtDlpDownloadManager(context: Context) {
                 .addOption("--extractor-retries", "3")
                 .addOption("--file-access-retries", "3")
                 .addOption("--continue")
-                .addOption("--concurrent-fragments", "1")
+                .addOption(
+                    "--concurrent-fragments",
+                    DownloadFormatPolicy.concurrentFragments.toString()
+                )
+                .addOption("--http-chunk-size", DownloadFormatPolicy.httpChunkSize)
+                .addOption("--buffer-size", DownloadFormatPolicy.bufferSize)
                 .addOption("--no-overwrites")
                 .addOption("--newline")
 
@@ -616,7 +636,7 @@ class YtDlpDownloadManager(context: Context) {
 
                 override fun isCancelled(): Boolean =
                     Thread.currentThread().isInterrupted ||
-                        activeExecution?.isCancelled == true ||
+                        activeExecutions[executionId]?.isCancelled == true ||
                         DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)
             }
 
@@ -628,7 +648,7 @@ class YtDlpDownloadManager(context: Context) {
             }
 
             val execution = YtDlp.executeDebug(request, logCallback, callback)
-            activeExecution = execution
+            activeExecutions[executionId] = execution
             val response = try {
                 execution.get()
             } catch (error: CancellationException) {
@@ -658,7 +678,7 @@ class YtDlpDownloadManager(context: Context) {
                 }
                 throw lastFailure ?: IllegalStateException("Falha desconhecida no motor yt-dlp.")
             } finally {
-                if (activeExecution === execution) activeExecution = null
+                activeExecutions.remove(executionId, execution)
             }
 
             if (DownloadExecutionRuntime.isCancellationRequested(appContext, executionId)) {
