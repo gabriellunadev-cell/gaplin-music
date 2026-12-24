@@ -32,6 +32,8 @@ _FLAG_MAP = {
     '--extractor-retries': ('extractor_retries', 'int'),
     '--file-access-retries': ('file_access_retries', 'int'),
     '--concurrent-fragments': ('concurrent_fragment_downloads', 'int'),
+    '--http-chunk-size': ('http_chunk_size', 'size'),
+    '--buffer-size': ('buffersize', 'size'),
     '--restrict-filenames': ('restrictfilenames', 'bool'),
     '--newline': ('newline', 'bool'),
     '--no-playlist': ('noplaylist', 'bool'),
@@ -91,6 +93,20 @@ def _parse_extractor_args(value):
     return {ie_key.strip().lower(): options}
 
 
+def _parse_size(value):
+    # CLI aceita "10M"/"64K"; a API Python espera bytes (int).
+    text = str(value).strip().upper()
+    multipliers = {'K': 1024, 'M': 1024 ** 2, 'G': 1024 ** 3}
+    if text and text[-1] in multipliers:
+        number = float(text[:-1]) * multipliers[text[-1]]
+    else:
+        number = float(text)
+    parsed = int(number)
+    if parsed < 1:
+        raise ValueError('Downloader size values must be positive')
+    return parsed
+
+
 def _cli_to_opts(cli_flags):
     opts = {}
     if _JS_RUNTIME_PATH:
@@ -118,7 +134,9 @@ def _cli_to_opts(cli_flags):
         if i + 1 >= len(flags):
             raise ValueError('Missing value for downloader option: ' + flag)
         value = flags[i + 1]
-        if kind == 'int':
+        if kind == 'size':
+            opts[key] = _parse_size(value)
+        elif kind == 'int':
             parsed = int(value)
             if parsed < 1:
                 raise ValueError('Downloader retry and concurrency values must be positive')
