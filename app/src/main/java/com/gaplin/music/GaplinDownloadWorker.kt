@@ -34,6 +34,8 @@ class GaplinDownloadWorker(
         const val KEY_CANCELLED = "cancelled"
 
         private const val CHANNEL_ID = "gaplin_downloads"
+        // Base da notificacao de progresso; cada download soma o hash do
+        // seu id para os 2 simultaneos nao sobrescreverem um ao outro.
         private const val NOTIFICATION_ID = 7412
         private const val KEY_URL = "url"
         private const val KEY_ID = "media_id"
@@ -110,12 +112,12 @@ class GaplinDownloadWorker(
             GaplinLog.i("Download", "download concluído: ${files.size} arquivo(s)")
             Result.success(workDataOf("message" to summary, KEY_CANCELLED to false, "failed" to false))
         } catch (cancelled: CancellationException) {
-            manager.cancelCurrentDownload()
+            manager.cancelDownload(id.toString())
             if (isStopped) throw cancelled
             cancelledResult()
         } catch (error: Exception) {
             if (isStopped) {
-                manager.cancelCurrentDownload()
+                manager.cancelDownload(id.toString())
                 throw CancellationException("Download cancelado.")
             }
             val message = error.message ?: "Falha ao baixar esta mídia."
@@ -216,12 +218,12 @@ class GaplinDownloadWorker(
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
-                NOTIFICATION_ID,
+                NOTIFICATION_ID + (id.hashCode() and 0x3FF),
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } else {
-            ForegroundInfo(NOTIFICATION_ID, notification)
+            ForegroundInfo(NOTIFICATION_ID + (id.hashCode() and 0x3FF), notification)
         }
     }
 
