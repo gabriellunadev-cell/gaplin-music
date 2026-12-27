@@ -225,6 +225,8 @@ fun DownloadsScreen(
     }
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var downloaded by remember { mutableStateOf<List<DownloadedMedia>>(emptyList()) }
+    var completedQuery by rememberSaveable { mutableStateOf("") }
+    var completedFilter by rememberSaveable { mutableStateOf(DownloadListPolicy.CompletedFilter.TODOS) }
     // The source of truth is WorkManager's persistent database, not Compose memory.
     val tasks = remember(workInfos) { workInfos.map { DownloadExecutionRuntime.toUiTask(it, context) } }
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
@@ -639,7 +641,19 @@ fun DownloadsScreen(
                         FilterChip(
                             selected = selectedSection == section,
                             onClick = { selectedSection = section },
-                            label = { Text(section) },
+                            label = {
+                                Text(
+                                    when (section) {
+                                        "Fila" -> {
+                                            val active = tasks.count { it.status in DownloadListPolicy.activeStatuses }
+                                            if (active > 0) "Fila • $active" else "Fila"
+                                        }
+                                        "Concluídos" ->
+                                            if (downloaded.isNotEmpty()) "Concluídos • ${downloaded.size}" else "Concluídos"
+                                        else -> section
+                                    }
+                                )
+                            },
                             leadingIcon = {
                                 if (section == "Fila") Icon(Icons.Default.History, "Histórico", Modifier.size(16.dp))
                                 if (section == "Concluídos") Icon(Icons.Default.CheckCircle, "Concluído", Modifier.size(16.dp))
@@ -992,45 +1006,119 @@ fun DownloadsScreen(
                     }
                 } else {
                     item(key = "queue-header") {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(stringResource(R.string.downloads_queue_history), color = DownloadMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.weight(1f))
-                            TextButton(
-                                onClick = {
-                                    DownloadExecutionRuntime.clearFinishedHistory(
-                                        context,
-                                        tasks.filter { it.status in setOf("Concluído", "Falhou", "Cancelado") }.map { it.id }
-                                    )
-                                }
+                        val activeTasks = tasks.filter { it.status in DownloadListPolicy.activeStatuses }
+                        val failedTasks = tasks.filter { it.status in DownloadListPolicy.attentionStatuses }
+                        val finishedTasks = tasks.filter { it.status in DownloadListPolicy.finishedStatuses }
+                        val overall = DownloadListPolicy.overallProgress(tasks)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    if (activeTasks.isNotEmpty())
+                                        "${activeTasks.size} em andamento" +
+                                            (overall?.let { " • ${it.toInt()}% no total" } ?: "")
+                                    else "Nenhum download em andamento",
+                                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "Até 2 downloads ao mesmo tempo. Cancelar para só o item escolhido.",
+                                    color = DownloadMuted, fontSize = 11.sp
+                                )
+                            }
+                            if (overall != null) {
+                                LinearProgressIndicator(
+                                    progress = { (overall / 100f).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                                    color = DownloadAccent,
+                                    trackColor = DownloadCardRaised
+                                )
+                            }
+                            Row(
+                                Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(stringResource(R.string.downloads_clear_history), color = DownloadAccent, fontSize = 11.sp)
+                                if (activeTasks.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            activeTasks.forEach { task ->
+                                                DownloadExecutionRuntime.requestCancel(context, task.id)
+                                                if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
+                                                    manager.cancelDownload(task.id)
+                                                }
+                                            }
+                                        },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadPink),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, DownloadPink.copy(alpha = .55f)),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                                    ) { Text("Cancelar ativos (${activeTasks.size})", fontSize = 11.sp) }
+                                }
+                                if (failedTasks.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            failedTasks.forEach { task ->
+                                                DownloadExecutionRuntime.removeFinishedTask(context, task.id)
+                                                startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat)
+                                            }
+                                        },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, DownloadAccent.copy(alpha = .55f)),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Tentar falhas de novo (${failedTasks.size})", fontSize = 11.sp)
+                                    }
+                                }
+                                if (finishedTasks.isNotEmpty()) {
+                                    TextButton(
+                                        onClick = {
+                                            DownloadExecutionRuntime.clearFinishedHistory(
+                                                context, finishedTasks.map { it.id }
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.downloads_clear_history),
+                                            color = DownloadAccent, fontSize = 11.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    items(tasks, key = { it.id }) { task ->
-                        DownloadTaskCard(
-                            task = task,
-                            onPlay = downloaded.firstOrNull { file ->
-                                file.title.contains(task.title, ignoreCase = true) ||
-                                    task.title.contains(file.title, ignoreCase = true)
-                            }?.let { file -> { onPlayDownloaded(file) } },
-                            onRetry = {
-                                // Apaga a linha antiga antes de enfileirar de novo:
-                                // sem isto o "Retomar" criava um novo WorkRequest e
-                                // a linha cancelada/falha permanecia na tela.
-                                DownloadExecutionRuntime.removeFinishedTask(context, task.id)
-                                startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat)
-                            },
-                            onCancel = {
-                                DownloadExecutionRuntime.requestCancel(context, task.id)
-                                if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
-                                    manager.cancelDownload(task.id)
-                                }
+                    val sortedTasks = DownloadListPolicy.sortTasks(tasks)
+                    var lastGroup = -1
+                    sortedTasks.forEach { task ->
+                        val group = DownloadListPolicy.groupOf(task.status)
+                        if (group != lastGroup) {
+                            lastGroup = group
+                            item(key = "queue-group-$group") {
+                                Text(
+                                    DownloadListPolicy.groupLabel(group).uppercase(),
+                                    color = DownloadAccent, fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp
+                                )
                             }
-                        )
+                        }
+                        item(key = task.id) {
+                            DownloadTaskCard(
+                                task = task,
+                                onPlay = downloaded.firstOrNull { file ->
+                                    file.title.contains(task.title, ignoreCase = true) ||
+                                        task.title.contains(file.title, ignoreCase = true)
+                                }?.let { file -> { onPlayDownloaded(file) } },
+                                onRetry = {
+                                    DownloadExecutionRuntime.removeFinishedTask(context, task.id)
+                                    startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat)
+                                },
+                                onCancel = {
+                                    DownloadExecutionRuntime.requestCancel(context, task.id)
+                                    if (task.status in setOf("Verificando", "Preparando", "Baixando")) {
+                                        manager.cancelDownload(task.id)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -1040,12 +1128,97 @@ fun DownloadsScreen(
                         EmptyDownloadState(
                             title = "Nenhum arquivo concluído",
                             message = "Os arquivos baixados aparecerão aqui e também na pasta Downloads/Gaplin Music.",
-                            icon = Icons.Default.VideoLibrary
+                            icon = Icons.Default.VideoLibrary,
+                            actionLabel = "Pesquisar para baixar",
+                            onRetry = { selectedSection = "Pesquisar" }
                         )
                     }
                 } else {
-                    items(downloaded, key = { it.uri.toString() }) { file ->
-                        DownloadedFileCard(file, onPlay = { onPlayDownloaded(file) })
+                    val visibleFiles = DownloadListPolicy.filterCompleted(
+                        downloaded, completedQuery, completedFilter
+                    )
+                    item(key = "completed-tools") {
+                        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().clip(GaplinCorners.Control)
+                                    .background(Color(0xFF0B1427))
+                                    .border(1.dp, GaplinPalette.Outline, GaplinCorners.Control)
+                                    .padding(start = 12.dp, end = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Search, "Buscar nos concluídos", tint = DownloadAccent, modifier = Modifier.size(20.dp))
+                                OutlinedTextField(
+                                    value = completedQuery,
+                                    onValueChange = { completedQuery = it },
+                                    modifier = Modifier.weight(1f),
+                                    placeholder = { Text("Buscar nos ${downloaded.size} arquivos", color = DownloadMuted, fontSize = 12.sp) },
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        cursorColor = DownloadAccent
+                                    )
+                                )
+                                if (completedQuery.isNotEmpty()) {
+                                    IconButton(onClick = { completedQuery = "" }) {
+                                        Icon(Icons.Default.Close, "Limpar busca", tint = DownloadMuted, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf(
+                                    DownloadListPolicy.CompletedFilter.TODOS to "Todos",
+                                    DownloadListPolicy.CompletedFilter.AUDIO to "Áudio",
+                                    DownloadListPolicy.CompletedFilter.VIDEO to "Vídeo"
+                                ).forEach { (filter, label) ->
+                                    val selected = completedFilter == filter
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { completedFilter = filter },
+                                        label = { Text(label, fontSize = 11.sp) },
+                                        shape = RoundedCornerShape(13.dp),
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = DownloadAccentDeep.copy(alpha = .32f),
+                                            selectedLabelColor = Color.White,
+                                            labelColor = DownloadMuted
+                                        ),
+                                        border = FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = selected,
+                                            borderColor = GaplinPalette.Outline,
+                                            selectedBorderColor = DownloadAccent.copy(alpha = .7f)
+                                        )
+                                    )
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "${visibleFiles.size} de ${downloaded.size}",
+                                    color = DownloadMuted, fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                    if (visibleFiles.isEmpty()) {
+                        item(key = "completed-filter-empty") {
+                            EmptyDownloadState(
+                                title = "Nada encontrado",
+                                message = "Nenhum arquivo bate com essa busca e filtro. Limpe a busca para ver todos.",
+                                icon = Icons.Default.Search,
+                                actionLabel = "Limpar busca e filtro",
+                                onRetry = {
+                                    completedQuery = ""
+                                    completedFilter = DownloadListPolicy.CompletedFilter.TODOS
+                                }
+                            )
+                        }
+                    } else {
+                        items(visibleFiles, key = { it.uri.toString() }) { file ->
+                            DownloadedFileCard(file, onPlay = { onPlayDownloaded(file) })
+                        }
                     }
                 }
             }
@@ -1907,21 +2080,44 @@ private fun DownloadTaskCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                when (task.status) {
-                    "Concluído" -> Icons.Default.CheckCircle
-                    "Falhou" -> Icons.Default.Info
-                    "Cancelado" -> Icons.Default.History
-                    else -> Icons.Default.CloudDownload
-                },
-                null,
-                tint = when (task.status) {
-                    "Concluído" -> DownloadGreen
-                    "Falhou" -> DownloadPink
-                    "Cancelado" -> DownloadMuted
-                    else -> DownloadAccent
+            Box(
+                Modifier.width(64.dp).height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(DownloadCardRaised),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!task.source.thumbnailUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(task.source.thumbnailUrl)
+                            .crossfade(true)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .memoryCachePolicy(CachePolicy.ENABLED)
+                            .build(),
+                        placeholder = painterResource(R.drawable.ic_gaplin_logo),
+                        error = painterResource(R.drawable.ic_gaplin_logo),
+                        contentDescription = "Capa de " + task.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        when (task.status) {
+                            "Concluído" -> Icons.Default.CheckCircle
+                            "Falhou" -> Icons.Default.Info
+                            "Cancelado" -> Icons.Default.History
+                            else -> Icons.Default.CloudDownload
+                        },
+                        null,
+                        tint = when (task.status) {
+                            "Concluído" -> DownloadGreen
+                            "Falhou" -> DownloadPink
+                            "Cancelado" -> DownloadMuted
+                            else -> DownloadAccent
+                        }
+                    )
                 }
-            )
+            }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(task.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -1944,34 +2140,63 @@ private fun DownloadTaskCard(
                     )
                 }
             }
+            val statusColor = when (task.status) {
+                "Falhou" -> DownloadPink
+                "Concluído" -> DownloadGreen
+                "Cancelado" -> DownloadMuted
+                "Cancelando" -> GaplinPalette.Warning
+                else -> DownloadAccent
+            }
             Text(
                 task.status,
-                color = when (task.status) {
-                    "Falhou" -> DownloadPink
-                    "Concluído" -> DownloadGreen
-                    "Cancelado" -> DownloadMuted
-                    "Cancelando" -> GaplinPalette.Warning
-                    else -> DownloadAccent
-                },
+                color = statusColor,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50))
+                    .background(statusColor.copy(alpha = .14f))
+                    .border(1.dp, statusColor.copy(alpha = .4f), RoundedCornerShape(50))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
-        if (task.status == "Baixando" || task.status == "Preparando" || task.status == "Verificando") {
-            LinearProgressIndicator(
-                progress = (task.progress / 100f).coerceIn(0f, 1f),
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
-                color = DownloadAccent,
-                trackColor = DownloadCardRaised
-            )
-            val etaText = if (task.etaSeconds > 0) "aprox. " + task.etaSeconds + "s restantes" else "calculando tempo"
-            Text(
-                if (task.status == "Verificando") "Verificando se a fonte disponibiliza este conteúdo..."
-                else if (task.status == "Preparando") "Preparando o arquivo..."
-                else task.progress.toInt().toString() + "% • " + etaText,
-                color = DownloadMuted,
-                fontSize = 11.sp
-            )
+        if (task.status in DownloadListPolicy.activeStatuses) {
+            if (task.status == "Baixando") {
+                val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = (task.progress / 100f).coerceIn(0f, 1f),
+                    animationSpec = androidx.compose.animation.core.tween(450),
+                    label = "download-progress"
+                )
+                LinearProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                    color = DownloadAccent,
+                    trackColor = DownloadCardRaised
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                    color = DownloadAccent,
+                    trackColor = DownloadCardRaised
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (task.status) {
+                        "Verificando" -> "Verificando se a fonte disponibiliza este conteúdo..."
+                        "Preparando" -> "Preparando o arquivo..."
+                        "Na fila" -> "Aguardando uma vaga na fila (2 por vez)"
+                        "Cancelando" -> "Cancelando..."
+                        else -> DownloadListPolicy.etaLabel(task.etaSeconds)
+                            ?.let { "Faltam aprox. $it" } ?: "Calculando o tempo restante..."
+                    },
+                    color = DownloadMuted, fontSize = 11.sp, modifier = Modifier.weight(1f)
+                )
+                if (task.status == "Baixando") {
+                    Text(
+                        "${task.progress.toInt()}%",
+                        color = DownloadAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         }
         if (task.status in setOf("Na fila", "Verificando", "Preparando", "Baixando")) {
             TextButton(
@@ -2004,22 +2229,44 @@ private fun DownloadTaskCard(
 private fun DownloadedFileCard(file: DownloadedMedia, onPlay: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(GaplinCorners.Control).background(DownloadCard)
-            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control).padding(12.dp),
+            .border(1.dp, GaplinPalette.OutlineSoft, GaplinCorners.Control)
+            .clickable(onClick = onPlay)
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier.size(43.dp).clip(RoundedCornerShape(12.dp)).background(DownloadAccentDeep.copy(alpha = .25f)),
+            Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(DownloadAccentDeep.copy(alpha = .25f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(if (file.audioOnly) Icons.Default.LibraryMusic else Icons.Default.Movie, if (file.audioOnly) "Áudio" else "Vídeo", tint = DownloadAccent)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(file.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(file.fileName, color = DownloadMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.downloads_done), color = DownloadGreen, fontSize = 11.sp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    DownloadListPolicy.formatBadge(file.fileName),
+                    color = DownloadAccent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        .background(DownloadAccent.copy(alpha = .14f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+                Text(
+                    if (file.audioOnly) "Áudio" else "Vídeo",
+                    color = DownloadMuted, fontSize = 11.sp
+                )
+                Text(stringResource(R.string.downloads_done), color = DownloadGreen, fontSize = 11.sp)
+            }
         }
-        IconButton(onClick = onPlay) {
-            Icon(Icons.Default.PlayArrow, "Reproduzir", tint = DownloadAccent, modifier = Modifier.size(27.dp))
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(50))
+                .background(DownloadGreen.copy(alpha = .15f))
+                .border(1.dp, DownloadGreen.copy(alpha = .4f), RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.PlayArrow, "Reproduzir", tint = DownloadGreen, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -2029,7 +2276,8 @@ private fun EmptyDownloadState(
     title: String,
     message: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onRetry: (() -> Unit)? = null
+    onRetry: (() -> Unit)? = null,
+    actionLabel: String? = null
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp),
@@ -2052,7 +2300,7 @@ private fun EmptyDownloadState(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent),
                 border = androidx.compose.foundation.BorderStroke(1.dp, DownloadAccent.copy(alpha = .55f))
             ) {
-                Text(stringResource(R.string.downloads_retry), fontSize = 12.sp)
+                Text(actionLabel ?: stringResource(R.string.downloads_retry), fontSize = 12.sp)
             }
         }
     }
