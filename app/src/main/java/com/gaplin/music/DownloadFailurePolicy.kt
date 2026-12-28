@@ -29,7 +29,7 @@ internal object DownloadFailurePolicy {
         // sem necessidade. A cadeia de clientes alternativos já foi
         // tentada antes de esta mensagem aparecer.
         if ("not a bot" in value) {
-            return "O YouTube pediu uma verificação anti-robô para esta rede/sessão e recusou o download, mesmo após as rotas alternativas do Gaplin. Tente de novo mais tarde ou em outra rede (Wi-Fi/dados móveis). Cookies só ajudam se a sua conta tiver acesso ao vídeo."
+            return "O YouTube pediu uma verificação anti-robô para esta rede/sessão e recusou o download, mesmo após as rotas alternativas do Gaplin. Toque em Confirmar no YouTube, conclua a verificação na página oficial e o Gaplin retoma a fila sozinho. Se continuar, tente outra rede (Wi-Fi/dados móveis)."
         }
 
         if ("members-only" in value || "sign in to confirm" in value ||

@@ -31,7 +31,10 @@ internal object YoutubeClientFallbackPolicy {
         // Embutido costuma passar onde o web é barrado; android_vr de reserva.
         "tv_embedded,android_vr",
         // Clientes de música oferecem a faixa só-áudio por outra rota.
-        "android_music,ios_music,android_vr"
+        "android_music,ios_music,android_vr",
+        // Rotas extras sem PO token antes de pedir confirmação manual.
+        "tv_downgraded,android_vr",
+        "mweb,web_embedded,android_vr"
     )
 
     private val fallbackMarkers = listOf(

@@ -53,6 +53,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import android.content.ComponentName
 import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.core.content.ContextCompat
@@ -231,6 +234,7 @@ fun DownloadsScreen(
     val tasks = remember(workInfos) { workInfos.map { DownloadExecutionRuntime.toUiTask(it, context) } }
     var cookiesConfigured by remember { mutableStateOf(manager.hasYoutubeCookies()) }
     var cookieMessage by remember { mutableStateOf<String?>(null) }
+    var showYoutubeConfirmation by remember { mutableStateOf(false) }
     DisposableEffect(playbackController) {
         val controller = playbackController
         if (controller == null) return@DisposableEffect onDispose { }
@@ -834,6 +838,13 @@ fun DownloadsScreen(
                                 }
                             }
                             OutlinedButton(
+                                onClick = { showYoutubeConfirmation = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
+                            ) {
+                                Text("Confirmar no YouTube", fontSize = 11.sp)
+                            }
+                            OutlinedButton(
                                 onClick = { cookiesPicker.launch(arrayOf("text/*", "application/octet-stream")) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = DownloadAccent)
@@ -1051,6 +1062,17 @@ fun DownloadsScreen(
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
                                     ) { Text("Cancelar ativos (${activeTasks.size})", fontSize = 11.sp) }
                                 }
+                                val antiRobotTasks = failedTasks.filter {
+                                    YoutubeManualConfirmationPolicy.isAntiRobotFailure(it.error)
+                                }
+                                if (antiRobotTasks.isNotEmpty()) {
+                                    Button(
+                                        onClick = { showYoutubeConfirmation = true },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp)
+                                    ) {
+                                        Text("Confirmar no YouTube (${antiRobotTasks.size})", fontSize = 11.sp)
+                                    }
+                                }
                                 if (failedTasks.isNotEmpty()) {
                                     OutlinedButton(
                                         onClick = {
@@ -1224,6 +1246,86 @@ fun DownloadsScreen(
             }
         }
 
+    }
+
+    if (showYoutubeConfirmation) {
+        Dialog(onDismissRequest = { showYoutubeConfirmation = false }) {
+            Column(
+                Modifier.fillMaxWidth().fillMaxHeight(0.92f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(DownloadCardRaised)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Confirmação manual no YouTube",
+                    color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Conclua a verificação na página oficial abaixo. O Gaplin nunca pede sua senha: se o Google pedir login, é na página dele. Depois toque em Já confirmei e a fila de downloads retoma sozinha.",
+                    color = DownloadMuted, fontSize = 12.sp
+                )
+                AndroidView(
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            CookieManager.getInstance().setAcceptCookie(true)
+                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            webViewClient = WebViewClient()
+                            loadUrl(YoutubeManualConfirmationPolicy.CONFIRMATION_URL)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showYoutubeConfirmation = false },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Cancelar", fontSize = 12.sp) }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    CookieManager.getInstance().flush()
+                                    val headers = YoutubeManualConfirmationPolicy.cookieOrigins
+                                        .associateWith { origin ->
+                                            CookieManager.getInstance().getCookie(origin)
+                                        }
+                                    manager.saveYoutubeSessionFromConfirmation(headers)
+                                    cookiesConfigured = true
+                                    showYoutubeConfirmation = false
+                                    val resume = tasks.filter {
+                                        it.status in DownloadListPolicy.attentionStatuses &&
+                                            YoutubeManualConfirmationPolicy.isAntiRobotFailure(it.error)
+                                    }
+                                    resume.forEach { task ->
+                                        DownloadExecutionRuntime.removeFinishedTask(context, task.id)
+                                        startDownload(task.source, task.audioOnly, task.videoHeight, task.audioFormat)
+                                    }
+                                    cookieMessage = if (resume.isEmpty())
+                                        "Confirmação salva. Novos downloads já usam sua sessão."
+                                    else
+                                        "Confirmação salva. Retomando ${resume.size} download(s) automaticamente."
+                                    downloadMessage = cookieMessage
+                                } catch (error: Exception) {
+                                    cookieMessage = error.message
+                                        ?: "Não foi possível salvar a confirmação."
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Já confirmei — retomar", fontSize = 12.sp) }
+                }
+                if (cookieMessage != null) {
+                    Text(cookieMessage!!, color = DownloadPink, fontSize = 11.sp)
+                }
+            }
+        }
     }
 
     // Feedback leve do download (Gabriel, 2026-12-24): faixa fixa embaixo,

@@ -504,6 +504,33 @@ class YtDlpDownloadManager(context: Context) {
         youtubeRows.size
     }
 
+    /**
+     * Salva a sessão confirmada manualmente na WebView oficial do YouTube.
+     * Só cookies de youtube.com, arquivo privado sem backup, escrita
+     * atômica. Nenhum valor é registrado em log.
+     */
+    suspend fun saveYoutubeSessionFromConfirmation(
+        cookieHeadersByOrigin: Map<String, String?>
+    ): Int = withContext(Dispatchers.IO) {
+        val rows = YoutubeManualConfirmationPolicy.netscapeRows(cookieHeadersByOrigin)
+        require(rows.isNotEmpty()) {
+            "Ainda não encontrei a confirmação. Conclua a verificação na página do YouTube e toque de novo."
+        }
+        val content = (listOf("# Netscape HTTP Cookie File") + rows)
+            .joinToString(separator = "\n", postfix = "\n")
+        val temporary = File(appContext.noBackupFilesDir, "yt-dlp-youtube-cookies.tmp")
+        temporary.writeText(content, Charsets.UTF_8)
+        if (youtubeCookiesFile.exists() && !youtubeCookiesFile.delete()) {
+            temporary.delete()
+            throw IllegalStateException("Não foi possível substituir a sessão salva.")
+        }
+        if (!temporary.renameTo(youtubeCookiesFile)) {
+            temporary.delete()
+            throw IllegalStateException("Não foi possível salvar a sessão no armazenamento privado.")
+        }
+        rows.size
+    }
+
     suspend fun clearYoutubeCookies() = withContext(Dispatchers.IO) {
         if (youtubeCookiesFile.exists() && !youtubeCookiesFile.delete()) {
             throw IllegalStateException("Não foi possível remover a sessão salva.")
